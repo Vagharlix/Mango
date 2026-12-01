@@ -27,6 +27,7 @@ How Mango builds the climbing program and the daily targets, and the research be
 | Recovery days | Easy cardio, 10 min of low-intensity hangs (effort 3/10), mobility | Movement Gyms; Gilmore et al. 2024 (observational) |
 | Cool-down | 5 min very easy climbing, then 30 s static stretches | 99Boulders; Petzl (practice-based, no trials) |
 | Grades | French scales: Font for boulders, French for routes. Boulder offsets from the sources are in V grades, converted both ways | — |
+| Gym scale | Optional: the gym's own boulder levels (colours…), easiest first, each with the Font grade it starts at. Your max and flash are levels; "my max is red" counts as the middle of red. Offsets below the max become the levels they fall in; limit problems are the next one or two levels above your max. The board keeps its own Font grades, routes keep the French scale | — |
 | Max tests | End of every deload week: day 5 tuck front lever hold, max pull-ups, dips and overhead press rep-max (1RM estimated with Epley), max push-ups; day 7 5 s max hang and weighted pull-up 1RM. Week 1 calibrates anything never tested. Results set loads (% 1RM), reps (% of max reps) and holds (% of max hold) from the next day | Lattice Training; Epley (1985); LeSuer et al. (1997) J Strength Cond Res 11:211 |
 | Loads | added kg = %1RM × (bodyweight + 1RM added) − bodyweight, rounded to 0.5 kg; negative means pulley assistance | Lattice / Hörst |
 

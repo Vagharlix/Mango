@@ -54,6 +54,7 @@ To update, install the new version over the old one: your data stays.
 - **Periodized program**: Base, Max Strength, Power or Endurance, then Taper, in fixed-length programs or an endless 16-week cycle. Every 4th week is a deload.
 - **Real climbing sessions**: choose 2 to 5 climbing days a week. Each session lasts 1 h 30 to 2 h 30 and is detailed block by block: warm-up, hangboard ladder, easy problems, slab, ramp-up, then limit bouldering, board, projects, 4×4 or routes, and a cool-down. Hard days are never back to back; the other days get shorter strength, recovery or mobility sessions.
 - **Your grades, French scales**: from your boulder (Font) and route grades, every block says what to climb ("4 easy problems: 5+, 5, 5+, 5", "3 problems at 7A+ to 7B+").
+- **Your gym's own scale**: if your gym grades boulders with colours, enter its levels once and every session speaks them: max red → "3 problems in dark blue or white".
 - **Your weak points**: pick the techniques to work on (slab, heel hooks, dynamic moves…). Technique blocks and warm-up drills are built around them, and Mango asks again every few weeks.
 - **Test days built in**: the end of every deload week measures your max hang, weighted pull-up, pull-ups, dips, overhead press, push-ups and front lever. The first week calibrates anything you have never tested.
 - **Loads that adapt**: from the day after a test, hangboard and pull-up loads are a % of your 1RM, push-ups and pull-ups a share of your max reps, front lever holds a share of your best hold.

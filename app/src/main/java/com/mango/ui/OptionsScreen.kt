@@ -1,6 +1,7 @@
 package com.mango.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +61,7 @@ import androidx.lifecycle.viewModelScope
 import com.mango.data.ActivityLevel
 import com.mango.data.Equipment
 import com.mango.data.Discipline
+import com.mango.data.GymLevel
 import com.mango.data.ProgramMode
 import com.mango.data.Repository
 import com.mango.data.Sex
@@ -67,6 +69,7 @@ import com.mango.data.UserProfile
 import com.mango.data.WeakPoint
 import com.mango.domain.DislikeSuggestions
 import com.mango.domain.Grades
+import com.mango.domain.GymScale
 import com.mango.domain.Sessions
 import com.mango.domain.NutritionEngine
 import com.mango.domain.Periodization
@@ -244,7 +247,7 @@ fun OptionsScreen(
                         if (backup.error != null) Danger else Sky,
                         onClick = onOpenBackup,
                     )
-                    OptionRow("About & sources", "Science references · version 1.1", Sky, onClick = onOpenAbout)
+                    OptionRow("About & sources", "Science references · version 1.2", Sky, onClick = onOpenAbout)
                 }
             }
         }
@@ -447,12 +450,49 @@ fun TrainingSettingsScreen(onBack: () -> Unit) {
 
         SectionLabel("Your grades", Modifier.padding(top = 4.dp))
         // Boulder grades always count: strength days use limit bouldering, for route climbers too (Hörst).
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f)) {
-                Dropdown("Boulder max", p.boulderMax, Grades.FONT.map { it to it }) { g -> vm.update { it.copy(boulderMax = g) } }
+        var keptScale by remember { mutableStateOf(p.gymScale) }
+        Text("Boulders at your gym are graded in", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(
+                selected = p.gymScale.isEmpty(),
+                onClick = {
+                    if (p.gymScale.isNotEmpty()) keptScale = p.gymScale
+                    vm.update { it.copy(gymScale = emptyList()) }
+                },
+                label = { Text("Font (6A, 7A…)") },
+            )
+            FilterChip(
+                selected = p.gymScale.isNotEmpty(),
+                onClick = { if (p.gymScale.isEmpty()) vm.update { it.copy(gymScale = keptScale.ifEmpty { GymScale.EXAMPLE }) } },
+                label = { Text("The gym's own scale (colours…)") },
+            )
+        }
+        if (p.gymScale.isEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
+                    Dropdown("Boulder max", p.boulderMax, Grades.FONT.map { it to it }) { g -> vm.update { it.copy(boulderMax = g) } }
+                }
+                Box(Modifier.weight(1f)) {
+                    Dropdown("Boulder flash", p.boulderFlash, Grades.FONT.map { it to it }) { g -> vm.update { it.copy(boulderFlash = g) } }
+                }
             }
-            Box(Modifier.weight(1f)) {
-                Dropdown("Boulder flash", p.boulderFlash, Grades.FONT.map { it to it }) { g -> vm.update { it.copy(boulderFlash = g) } }
+        } else {
+            GymScaleEditor(p.gymScale) { levels -> vm.update { it.copy(gymScale = levels) } }
+            val scale = GymScale(p.gymScale)
+            if (scale.isUsable) {
+                val names = scale.levels.map { it.name }
+                val max = p.gymMax.takeIf { it in names } ?: names[scale.levelOf(p.boulderMax)]
+                val flash = p.gymFlash.takeIf { it in names } ?: names[scale.levelOf(p.boulderFlash)]
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        Dropdown("Boulder max", max, names.map { it to it }) { g -> vm.update { it.copy(gymMax = g, gymFlash = flash) } }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        Dropdown("Boulder flash", flash, names.map { it to it }) { g -> vm.update { it.copy(gymFlash = g, gymMax = max) } }
+                    }
+                }
+            } else {
+                Text("Add at least two levels.", fontSize = 12.sp, color = Warn)
             }
         }
         if (Discipline.ROUTES in p.disciplines) {
@@ -466,8 +506,9 @@ fun TrainingSettingsScreen(onBack: () -> Unit) {
             }
         }
         Text(
-            "French scales. Hardest climbed in the last few months and hardest done first go: every session's grades " +
-                "follow from these (warm-up ladder, limit problems, 4×4, routes…).",
+            "Hardest climbed in the last few months and hardest done first go: every session's grades follow from " +
+                "these (warm-up ladder, limit problems, 4×4, routes…)" +
+                if (p.gymScale.isNotEmpty()) ", in your gym's levels. Routes stay on the French scale." else ".",
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
@@ -611,10 +652,97 @@ fun AboutScreen(onBack: () -> Unit) {
 
 // ============================ Shared pickers ============================
 
+/** The gym's levels, easiest first: tap one to rename it, change its colour or the Font grade it starts at. */
+@Composable
+fun GymScaleEditor(levels: List<GymLevel>, onChange: (List<GymLevel>) -> Unit) {
+    var editing by remember { mutableStateOf<Int?>(null) }
+    fun sorted(list: List<GymLevel>) = list.sortedBy { Grades.FONT.indexOf(it.fromFont) }
+    GroupedCard {
+        levels.forEachIndexed { i, l ->
+            if (i > 0) HorizontalDivider(color = Hairline)
+            Row(
+                Modifier.fillMaxWidth().clickable { editing = i }.padding(14.dp, 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                LevelSwatch(l.color)
+                Text(l.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("from ${l.fromFont}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Faint)
+            }
+        }
+        HorizontalDivider(color = Hairline)
+        TextButton(onClick = { editing = -1 }, modifier = Modifier.padding(horizontal = 4.dp)) {
+            Icon(Icons.Filled.Add, contentDescription = null)
+            Text("Add a level", modifier = Modifier.padding(start = 6.dp))
+        }
+    }
+    Text(
+        "Easiest first. Give each level the Font grade it starts at – most gyms post a chart, and a guess is fine: " +
+            "Mango only uses it to pick which of your levels to climb.",
+        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    editing?.let { i ->
+        val current = levels.getOrNull(i)
+        val next = Grades.FONT.getOrNull(levels.maxOfOrNull { Grades.FONT.indexOf(it.fromFont) + 2 } ?: 0) ?: Grades.FONT.last()
+        LevelDialog(
+            initial = current ?: GymLevel("", GymScale.COLOURS.first().second, next),
+            onDismiss = { editing = null },
+            onDelete = current?.let { { onChange(levels - it); editing = null } },
+            onSave = { level ->
+                onChange(sorted(if (current == null) levels + level else levels.map { if (it == current) level else it }))
+                editing = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun LevelSwatch(color: Long, size: Int = 18, selected: Boolean = false) {
+    Box(
+        Modifier
+            .size(size.dp)
+            .background(Color(color), CircleShape)
+            .border(if (selected) 3.dp else 1.dp, if (selected) MangoOrange else MaterialTheme.colorScheme.outline, CircleShape),
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LevelDialog(initial: GymLevel, onDismiss: () -> Unit, onDelete: (() -> Unit)?, onSave: (GymLevel) -> Unit) {
+    var name by remember { mutableStateOf(initial.name) }
+    var color by remember { mutableStateOf(initial.color) }
+    var from by remember { mutableStateOf(initial.fromFont) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial.name.isEmpty()) "New level" else "Level") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GymScale.COLOURS.forEach { (colourName, argb) ->
+                        Box(Modifier.clickable {
+                            // Picking a colour names the level after it, unless the user typed their own name.
+                            if (name.isBlank() || GymScale.COLOURS.any { it.first == name }) name = colourName
+                            color = argb
+                        }) { LevelSwatch(argb, size = 32, selected = argb == color) }
+                    }
+                }
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Dropdown("Starts at (Font)", from, Grades.FONT.map { it to it }) { from = it }
+                onDelete?.let { TextButton(onClick = it) { Text("Delete this level", color = Danger) } }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(GymLevel(name.trim(), color, from)) }, enabled = name.isNotBlank()) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
 fun climbingSummary(p: UserProfile): String = buildList {
     add("${p.climbingDays} sessions / week")
     add(p.disciplines.joinToString(" & ") { it.label.lowercase() })
-    if (Discipline.BOULDER in p.disciplines) add(p.boulderMax)
+    if (Discipline.BOULDER in p.disciplines) add(p.gymMax.ifEmpty { p.boulderMax })
     if (Discipline.ROUTES in p.disciplines) add(p.routeMax)
 }.joinToString(" · ")
 

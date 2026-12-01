@@ -101,6 +101,13 @@ enum class WeakPoint(val label: String, val routes: Boolean = false) {
     COMMITMENT("Commitment & lead falls", routes = true),
 }
 
+/**
+ * One level of a gym's own boulder scale (often a colour), easiest first. [fromFont] is the Font grade the level
+ * starts at, so Mango can translate the grades of every session into the gym's levels.
+ */
+@Serializable
+data class GymLevel(val name: String, val color: Long, val fromFont: String)
+
 /** Kitchen appliances some recipes or prep methods need (the user ticks what they have). */
 enum class KitchenTool(val label: String) {
     PRESSURE_COOKER("Pressure cooker / Instant Pot"),
@@ -180,6 +187,11 @@ data class UserProfile(
     /** Day the weak points were last reviewed (0 = never) and how often Mango asks again. */
     val weakPointsCheckedOn: Long = 0,
     val weakPointsEveryWeeks: Int = 4,
+    /** The gym's own boulder scale (colours…), easiest first; empty = Font grades. */
+    val gymScale: List<GymLevel> = emptyList(),
+    /** Hardest and flashed level on that scale (level names); boulderMax / boulderFlash follow from them. */
+    val gymMax: String = "",
+    val gymFlash: String = "",
 )
 
 /** Nutrients per 100 g. Values from USDA FoodData Central. */

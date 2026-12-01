@@ -4,6 +4,7 @@ import com.mango.data.Benchmark
 import com.mango.data.Discipline
 import com.mango.data.Equipment
 import com.mango.data.Exercise
+import com.mango.data.GymLevel
 import com.mango.data.ProgramMode
 import com.mango.data.UserProfile
 import com.mango.data.WeakPoint
@@ -53,6 +54,47 @@ class SessionsTest {
         assertEquals(6, l.quick.sumOf { Grades.v(it) })
         // Beginners still get a sensible ladder.
         assertEquals(3, Grades.ladder("5").easy.size)
+    }
+
+    // ---------- Gym scale ----------
+
+    /** A colour circuit like the user's gym: red, then dark blue, then white at the top. */
+    private val colours = listOf("Yellow" to "4", "Green" to "5", "Blue" to "6A", "Red" to "6B+", "Dark blue" to "7A", "White" to "7B+")
+        .map { (n, f) -> GymLevel(n, 0xFF000000, f) }
+
+    @Test fun gymLevelsCoverFontRanges() {
+        val scale = GymScale(colours.shuffled(java.util.Random(1)))
+        assertEquals(listOf("Yellow", "Green", "Blue", "Red", "Dark blue", "White"), scale.levels.map { it.name })
+        assertEquals("Red", scale.levels[scale.levelOf("6C+")].name)
+        assertEquals("Yellow", scale.levelOf("4").let { scale.levels[it].name })
+        assertEquals("White", scale.levels[scale.levelOf("8B")].name)
+        // "My max is red" means the middle of red: 6B+ to 6C+ → 6C.
+        assertEquals("6C", scale.font(scale.indexOf("red")))
+        assertEquals("6B+–6C+", scale.fontRange(3))
+        assertFalse(GymScale(colours.take(1)).isUsable)
+    }
+
+    @Test fun sessionsSpeakTheGymsLevels() {
+        val p = profile.copy(gymScale = colours, gymMax = "Red", gymFlash = "Blue")
+        val day = weeks(p)[5].days[0]
+        fun steps(id: String) = day.items.first { it.exercise.id == id }.steps
+        // Max red → the limit problems are the next one or two levels up.
+        assertTrue(steps("climb_limit_bouldering").first(), steps("climb_limit_bouldering").first().startsWith("3 problems in Dark blue or White"))
+        assertTrue(steps("climb_limit_bouldering").first().contains("your max (Red)"))
+        assertTrue(steps("climb_easy_ladder").first(), steps("climb_easy_ladder").first().contains(" in Green"))
+        assertTrue(steps("climb_ramp_up").first(), steps("climb_ramp_up").first().contains("Green"))
+        // The board keeps its own Font grades.
+        val board = weeks(p)[5].days[4].items.first { it.exercise.id == "climb_board_session" }.steps.first()
+        assertTrue(board, board.contains("on the board's own grades") && board.contains("6"))
+        // No Font grade anywhere in the gym's boulder blocks.
+        day.items.filter { it.exercise.id in setOf("climb_easy_ladder", "climb_slab_feet", "climb_ramp_up") }.flatMap { it.steps }
+            .forEach { assertFalse(it, Grades.FONT.any { g -> Regex("(^|[ :,(])" + Regex.escape(g) + "($|[ ,)])").containsMatchIn(it) }) }
+        // At the top of the scale there is nowhere higher to go.
+        val top = weeks(profile.copy(gymScale = colours, gymMax = "White", gymFlash = "Dark blue"))[5].days[0]
+        assertTrue(top.items.first { it.exercise.id == "climb_limit_bouldering" }.steps.first().contains("White (the hardest you have)"))
+        // A single level is not a scale: Font grades stay.
+        val one = weeks(profile.copy(gymScale = colours.take(1), gymMax = "Yellow"))[5].days[0]
+        assertTrue(one.items.first { it.exercise.id == "climb_limit_bouldering" }.steps.first().contains("7A+ to 7B+"))
     }
 
     // ---------- Week structure ----------

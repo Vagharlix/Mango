@@ -92,6 +92,7 @@ class BackupTest {
         val climbing = profile.copy(
             climbingDays = 4, disciplines = listOf(Discipline.BOULDER, Discipline.ROUTES), boulderMax = "7A", routeOnsight = "6c",
             weakPoints = listOf(WeakPoint.SLAB, WeakPoint.DYNAMIC), weakPointsCheckedOn = 20_400, weakPointsEveryWeeks = 6,
+            gymScale = listOf(GymLevel("Rouge", 0xFFFA5252, "6B+"), GymLevel("Bleu foncé", 0xFF1C3FAA, "7A")), gymMax = "Rouge", gymFlash = "Rouge",
         )
         val p = BackupCodec.restoredProfile(BackupCodec.decode(BackupCodec.encode(sample().copy(profile = climbing)))) { it }!!
         assertEquals(climbing.copy(breakfastPicks = p.breakfastPicks), p)

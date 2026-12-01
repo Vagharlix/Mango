@@ -357,19 +357,20 @@ object Sessions {
     /** Grades, weak points and session context written into the steps of each block. */
     private fun personalise(p: Prescription, w: Week, routes: Boolean): Prescription {
         val pr = w.profile
-        val m = Grades.v(pr.boulderMax)
-        val f = Grades.v(pr.boulderFlash).coerceAtMost(m)
+        val g = BoulderGrades.of(pr)
+        val m = g.m
+        val f = g.f
         val ro = pr.routeOnsight
         val rm = pr.routeMax
         val (main, second) = w.focus
         val mainDrill = Skills.drill(main)
         val secondDrill = Skills.drill(second)
-        val ladder = Grades.ladder(pr.boulderMax)
+        val ladder = Grades.ladder(g.maxFont)
         val id = p.exercise.id
         var name = p.exercise.name
         val steps: List<String>? = when (id) {
             "climb_easy_ladder" -> listOf(
-                "${ladder.easy.size} easy problems: ${ladder.easy.joinToString(", ")} – slow and controlled",
+                "${ladder.easy.size} easy problems${g.list(ladder.easy)} – slow and controlled",
                 "Downclimb every problem",
                 "Silent feet: no noise when a foot lands",
             )
@@ -379,15 +380,15 @@ object Sessions {
                 "A light pump at most",
             )
             "climb_slab_feet" -> buildList {
-                add("3-4 slabs or vertical problems from ${Grades.font(f - 3)} up to ${Grades.font(f - 1, hardest = true)}")
+                add("3-4 slabs or vertical problems ${g.at(f - 3, f - 1)}")
                 add("Look at each foothold for 2 s before you place the foot")
                 add("Smear and trust the feet, heels low")
                 if (second in FEET) add("Focus · ${secondDrill.title}: ${secondDrill.steps.first()}")
             }
             "climb_ramp_up" -> listOf(
-                "3 problems back to back, quick and explosive: ${ladder.quick.joinToString(", ")}",
+                "3 problems back to back, quick and explosive${g.list(ladder.quick)}",
                 "Rest 3 min",
-                "2 problems at normal pace on the wall you'll use next: ${ladder.steady.joinToString(" and ")}",
+                "2 problems at normal pace on the wall you'll use next${g.list(ladder.steady)}",
             )
             "climb_ramp_routes" -> listOf(
                 "2 routes stepping up: ${Grades.route(ro, -3)}, then ${Grades.route(ro, -1)}",
@@ -395,13 +396,17 @@ object Sessions {
                 "Move smoothly – no pump yet",
             )
             "climb_limit_bouldering" -> listOf(
-                "${p.sets} problems at ${Grades.fontRange(m + 1, m + 2)} – 1 to 2 grades above your max (${pr.boulderMax})",
+                if (g.usesGymScale) {
+                    "${p.sets} problems in ${g.aboveMax()} – the 1 or 2 levels above your max (${g.maxLabel})"
+                } else {
+                    "${p.sets} problems at ${g.aboveMax()} – 1 to 2 grades above your max (${g.maxLabel})"
+                },
                 "Work sections of 3-5 moves at your absolute max – sending isn't the goal",
                 "${p.reps} attempts per problem: 3 min between attempts, 5 min between problems",
                 "Stop as soon as your power drops",
             )
             "climb_board_session" -> listOf(
-                "${p.sets} short problems around ${Grades.fontRange(m - 1, m)} – board grades run harder than the gym's",
+                "${p.sets} short problems around ${Grades.fontRange(m - 1, m)} on the board's own grades – they run harder than the gym's",
                 "${p.reps} attempts each, 8 moves at most per problem",
                 "3 min between attempts, 5 min between problems",
                 "Stop when a move feels worse than on the previous attempt",
@@ -414,19 +419,19 @@ object Sessions {
                 )
             } else {
                 listOf(
-                    "Projects between ${Grades.font(f + 1)} and ${pr.boulderMax}: ${p.sets} rounds of ~5 min",
+                    "Projects ${g.at(f + 1, m)}: ${p.sets} rounds of ~5 min",
                     "Full rest between goes",
                     "Stop before fatigue spoils the moves",
                 )
             }
             "climb_4x4" -> listOf(
-                "4 problems at ${Grades.fontRange(m - 4, m - 2)} – 2 to 4 grades below your max",
+                "4 problems ${g.at(m - 4, m - 2)} – 2 to 4 grades below your max",
                 "Climb each problem ${p.reps} times back to back",
                 "Rest 4 min between problems; stop if your technique falls apart",
             )
             "climb_arc" -> listOf(
                 if (routes) "Laps on routes at ${Grades.routeRange(ro, -6, -4)}, ${p.workSec / 60} min without stopping" else
-                    "Traverses or up-and-down laps on ${Grades.fontRange(f - 4, f - 3)}, ${p.workSec / 60} min without stopping",
+                    "Traverses or up-and-down laps ${g.at(f - 4, f - 3)}, ${p.workSec / 60} min without stopping",
                 "Pump 3-4/10: you can still talk",
                 "Rest 5 min between rounds",
             )
@@ -446,23 +451,23 @@ object Sessions {
                 "Pick ${mainDrill.pick}",
             )
             "climb_volume_bricks" -> listOf(
-                "Round 1: 6-8 problems at ${Grades.fontRange(f - 1, f + 1)}, then 4 × 6 hanging knee raises",
+                "Round 1: 6-8 problems ${g.at(f - 1, f + 1)}, then 4 × 6 hanging knee raises",
                 "Round 2: 6-8 problems, then 4 × 8 push-ups",
                 "Round 3: 6-8 problems, then 4 × 8 inverted rows",
             ).take(p.sets) + "Pick ${mainDrill.pick}"
             "climb_flash_volume" -> listOf(
-                "10-15 problems at ${Grades.fontRange(f - 1, f)}: one or two goes each",
+                "10-15 problems ${g.at(f - 1, f)}: one or two goes each",
                 "1-2 min between problems; move on if one doesn't go",
                 "Mix angles and hold types – include ${mainDrill.pick}",
             )
             "climb_easy_volume" -> listOf(
-                if (routes) "Routes at ${Grades.routeRange(ro, -4, -2)}" else "Problems at ${Grades.fontRange(f - 3, f - 1)}",
+                if (routes) "Routes at ${Grades.routeRange(ro, -4, -2)}" else "Problems ${g.at(f - 3, f - 1)}",
                 "Move well and finish fresh – this is a deload week",
                 "Pick ${mainDrill.pick}",
             )
             "climb_skill_block" -> {
                 name = "Technique · ${mainDrill.title}"
-                mainDrill.steps + "Easy terrain (${if (routes) Grades.routeRange(ro, -4, -2) else Grades.fontRange(f - 3, f - 1)}) so all your attention goes to the movement"
+                mainDrill.steps + "Easy terrain (${if (routes) Grades.routeRange(ro, -4, -2) else g.range(f - 3, f - 1)}) so all your attention goes to the movement"
             }
             "climb_drill_block" -> {
                 name = "Drill · ${secondDrill.title}"

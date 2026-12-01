@@ -7,6 +7,7 @@ import com.mango.domain.DailyTargets
 import com.mango.domain.FoodMatcher
 import com.mango.domain.FoodPreferences
 import com.mango.domain.Grades
+import com.mango.domain.GymScale
 import com.mango.domain.MealPlanner
 import com.mango.domain.NutritionEngine
 import com.mango.domain.Periodization
@@ -144,11 +145,33 @@ class Repository(private val context: Context, private val db: MangoDatabase) {
             routeOnsight = p.routeOnsight.takeIf(Grades::isFrench) ?: UserProfile().routeOnsight,
             weakPoints = p.weakPoints.distinct(),
             weakPointsEveryWeeks = p.weakPointsEveryWeeks.coerceIn(2, 12),
-        )
+        ).withGymScale()
         val previous = profileDao.get()
         profileDao.upsert(clean)
         planLock.withLock { dropDisallowedLocked(clean) }
         if (previous != null && previous.breakfastVariety != clean.breakfastVariety) regenerateWeek() else ensureWeekPlan()
+    }
+
+    /**
+     * The gym scale, cleaned: named levels with a Font start, easiest first, no duplicate names. With two levels or
+     * more, the max and flash are levels and the Font grades follow from them (so the board and the rest of the
+     * arithmetic keep working); otherwise the scale is dropped and Font grades are used.
+     */
+    private fun UserProfile.withGymScale(): UserProfile {
+        val levels = gymScale.map { it.copy(name = it.name.trim()) }
+            .filter { it.name.isNotEmpty() && Grades.isFont(it.fromFont) }
+            .distinctBy { it.name.lowercase() }
+        val scale = GymScale(levels)
+        if (!scale.isUsable) return copy(gymScale = emptyList(), gymMax = "", gymFlash = "")
+        val max = scale.indexOf(gymMax).takeIf { it >= 0 } ?: scale.levelOf(boulderMax)
+        val flash = (scale.indexOf(gymFlash).takeIf { it >= 0 } ?: scale.levelOf(boulderFlash)).coerceAtMost(max)
+        return copy(
+            gymScale = scale.levels,
+            gymMax = scale.levels[max].name,
+            gymFlash = scale.levels[flash].name,
+            boulderMax = scale.font(max),
+            boulderFlash = scale.font(flash),
+        )
     }
 
     /** Equipment can change at any time (gym, home, travel); the schedule is derived from it on the fly. */

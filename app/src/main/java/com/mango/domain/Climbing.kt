@@ -1,5 +1,7 @@
 package com.mango.domain
 
+import com.mango.data.GymLevel
+import com.mango.data.UserProfile
 import com.mango.data.WeakPoint
 import kotlin.math.roundToInt
 
@@ -86,6 +88,103 @@ object Grades {
             quick = listOf(a, a + 1, a + 2).map { font(it) },
             steady = listOf(font(b1), font(b2, hardest = b1 == b2)),
         )
+    }
+}
+
+/**
+ * A gym's own boulder scale (colours, numbers…), easiest first. Each level covers the Font grades from its
+ * [GymLevel.fromFont] up to where the next level starts; the last one covers its start grade and the two above.
+ */
+class GymScale(levels: List<GymLevel>) {
+    val levels: List<GymLevel> = levels.filter { Grades.isFont(it.fromFont) }.sortedBy { Grades.FONT.indexOf(it.fromFont) }
+
+    /** Two levels at least, or there is nothing to translate into. */
+    val isUsable: Boolean get() = levels.size >= 2
+
+    private fun lo(i: Int) = Grades.FONT.indexOf(levels[i].fromFont)
+    private fun hi(i: Int) = if (i < levels.lastIndex) maxOf(lo(i), lo(i + 1) - 1) else minOf(Grades.FONT.lastIndex, lo(i) + 2)
+
+    fun indexOf(name: String): Int = levels.indexOfFirst { it.name.equals(name, ignoreCase = true) }
+
+    /** Level holding a Font grade; easier than the first level → first, harder than the last → last. */
+    fun levelOf(font: String): Int {
+        val f = Grades.FONT.indexOf(font).coerceAtLeast(0)
+        return levels.indices.lastOrNull { lo(it) <= f } ?: 0
+    }
+
+    /** The middle Font grade of a level: what "my max is red" means for the grade arithmetic. */
+    fun font(level: Int): String = Grades.FONT[(lo(level) + hi(level)) / 2]
+
+    fun fontRange(level: Int): String = Grades.FONT[lo(level)].let { a -> Grades.FONT[hi(level)].let { b -> if (a == b) a else "$a–$b" } }
+
+    companion object {
+        /** Colours offered when adding a level (name, ARGB). */
+        val COLOURS: List<Pair<String, Long>> = listOf(
+            "Yellow" to 0xFFFFD43B, "Orange" to 0xFFFF922B, "Green" to 0xFF51CF66, "Light blue" to 0xFF74C0FC,
+            "Blue" to 0xFF339AF0, "Dark blue" to 0xFF1C3FAA, "Purple" to 0xFF9775FA, "Pink" to 0xFFF783AC,
+            "Red" to 0xFFFA5252, "Brown" to 0xFF8D6E63, "Grey" to 0xFFADB5BD, "Black" to 0xFF212529, "White" to 0xFFF8F9FA,
+        )
+
+        /** A typical colour circuit to start from; every gym differs, so the user edits it. */
+        val EXAMPLE: List<GymLevel> = listOf(
+            "Yellow" to "4", "Green" to "5", "Blue" to "6A", "Red" to "6B+", "Black" to "7A", "White" to "7B",
+        ).map { (name, from) -> GymLevel(name, COLOURS.first { it.first == name }.second, from) }
+    }
+}
+
+/**
+ * Boulder grades as the athlete reads them at their gym: Font, or the gym's own levels when it has a scale.
+ * Offsets from the sources ("2-4 grades below your max") are worked out on the V scale, then shown as Font
+ * grades or as the levels they fall in. Above the max, the gym scale counts in levels: the next one or two.
+ */
+class BoulderGrades private constructor(val maxFont: String, val flashFont: String, private val scale: GymScale?, private val maxLevel: Int) {
+    val m: Int = Grades.v(maxFont)
+    val f: Int = Grades.v(flashFont).coerceAtMost(m)
+    val usesGymScale: Boolean get() = scale != null
+
+    /** The athlete's max as they know it: "7A" or "Red". */
+    val maxLabel: String get() = scale?.levels?.get(maxLevel)?.name ?: maxFont
+
+    fun range(vLow: Int, vHigh: Int): String {
+        val s = scale ?: return Grades.fontRange(vLow, vHigh)
+        val a = s.levelOf(Grades.font(vLow))
+        val b = s.levelOf(Grades.font(vHigh.coerceAtLeast(vLow), hardest = true))
+        return names(s, a..b)
+    }
+
+    /** "at 5+ to 6B+" or "in Green or Blue". */
+    fun at(vLow: Int, vHigh: Int): String = (if (scale == null) "at " else "in ") + range(vLow, vHigh)
+
+    /** One grade per problem: ": 5+, 5, 5+" – or " in Green" when they're all the same level. */
+    fun list(fonts: List<String>): String {
+        val s = scale ?: return ": " + fonts.joinToString(", ")
+        val levels = fonts.map { s.levels[s.levelOf(it)].name }
+        return if (levels.distinct().size == 1) " in ${levels.first()}" else ": " + levels.joinToString(", ")
+    }
+
+    /** Limit problems: 1-2 grades above the max, or the next one or two levels of the gym's scale. */
+    fun aboveMax(): String {
+        val s = scale ?: return Grades.fontRange(m + 1, m + 2)
+        val from = (maxLevel + 1).coerceAtMost(s.levels.lastIndex)
+        return names(s, from..(maxLevel + 2).coerceIn(from, s.levels.lastIndex)) + if (maxLevel == s.levels.lastIndex) " (the hardest you have)" else ""
+    }
+
+    private fun names(s: GymScale, r: IntRange): String {
+        val n = r.map { s.levels[it].name }
+        return when (n.size) {
+            1 -> n[0]
+            2 -> "${n[0]} or ${n[1]}"
+            else -> "${n.first()} to ${n.last()}"
+        }
+    }
+
+    companion object {
+        fun of(p: UserProfile): BoulderGrades {
+            val scale = GymScale(p.gymScale).takeIf { it.isUsable } ?: return BoulderGrades(p.boulderMax, p.boulderFlash, null, -1)
+            val max = scale.indexOf(p.gymMax).takeIf { it >= 0 } ?: scale.levelOf(p.boulderMax)
+            val flash = scale.indexOf(p.gymFlash).takeIf { it >= 0 } ?: scale.levelOf(p.boulderFlash)
+            return BoulderGrades(scale.font(max), scale.font(minOf(flash, max)), scale, max)
+        }
     }
 }
 

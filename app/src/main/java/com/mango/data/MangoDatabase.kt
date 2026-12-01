@@ -196,6 +196,8 @@ class Converters {
     @TypeConverter fun toDisciplines(v: String): List<Discipline> = json.decodeFromString(v)
     @TypeConverter fun fromWeakPoints(v: List<WeakPoint>): String = json.encodeToString(v)
     @TypeConverter fun toWeakPoints(v: String): List<WeakPoint> = json.decodeFromString(v)
+    @TypeConverter fun fromGymScale(v: List<GymLevel>): String = json.encodeToString(v)
+    @TypeConverter fun toGymScale(v: String): List<GymLevel> = json.decodeFromString(v)
     @TypeConverter fun fromTools(v: List<KitchenTool>): String = json.encodeToString(v)
     @TypeConverter fun toTools(v: String): List<KitchenTool> = json.decodeFromString(v)
     @TypeConverter fun fromIngredients(v: List<RecipeIngredient>): String = json.encodeToString(v)
@@ -207,7 +209,7 @@ class Converters {
         UserProfile::class, Food::class, BarcodeProduct::class, PantryItem::class,
         Recipe::class, MealSlot::class, Exercise::class, Benchmark::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -324,9 +326,18 @@ abstract class MangoDatabase : RoomDatabase() {
             }
         }
 
+        /** v10: the gym's own boulder scale (colours) and the athlete's levels on it. */
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN gymScale TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN gymMax TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN gymFlash TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun create(context: Context): MangoDatabase =
             Room.databaseBuilder(context, MangoDatabase::class.java, "mango.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .fallbackToDestructiveMigration()
                 .build()
     }
