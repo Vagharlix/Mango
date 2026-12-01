@@ -64,6 +64,12 @@ import com.mango.data.Equipment
 import com.mango.data.ProgramMode
 import com.mango.data.Repository
 import com.mango.data.UserProfile
+import com.mango.data.WeakPoint
+import com.mango.data.Discipline
+import com.mango.domain.Section
+import com.mango.domain.SessionKind
+import com.mango.domain.Skills
+import com.mango.domain.formatMinutes
 import com.mango.domain.MaxTest
 import com.mango.domain.MaxTests
 import com.mango.domain.Periodization
@@ -124,6 +130,11 @@ class TrainingViewModel(repo: Repository) : MangoViewModel(repo) {
         repo.updateEquipment(if (e in current) current - e else current + e)
     }
 
+    fun saveWeakPoints(list: List<WeakPoint>) = launchSafe {
+        repo.updateWeakPoints(list)
+        toast(if (list.isEmpty()) "Saved – technique blocks rotate through the basics" else "Saved – technique blocks now focus on ${list.first().label.lowercase()}")
+    }
+
     fun saveResults(results: Map<String, Double>) = launchSafe {
         repo.addBenchmark(results)
         toast("Results saved – loads, reps and holds adapt from tomorrow")
@@ -152,6 +163,7 @@ fun TrainingScreen(
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var editEquipment by remember { mutableStateOf(false) }
+    var reviewWeakPoints by remember { mutableStateOf(false) }
     LaunchedEffect(message) {
         message?.let {
             snackbar.showSnackbar(it)
@@ -190,6 +202,9 @@ fun TrainingScreen(
                         ) { PrimaryButton("Start session", { onOpenSession(shownWeek, todayIndex) }) }
                     }
                 }
+                if (Skills.isCheckInDue(profile.weakPointsCheckedOn, profile.weakPointsEveryWeeks, s.today)) {
+                    item { WeakPointsCheckIn(profile, s.today, onReview = { reviewWeakPoints = true }, onKeep = { vm.saveWeakPoints(profile.weakPoints) }) }
+                }
                 if (week != null) {
                     item { SectionLabel("This week") }
                     items(week.days.filterIndexed { i, _ -> i != todayIndex }, key = { it.epochDay }) { day ->
@@ -201,10 +216,56 @@ fun TrainingScreen(
         }
     }
     if (editEquipment) EquipmentDialog(s.profile?.equipment.orEmpty(), vm::toggleEquipment) { editEquipment = false }
+    if (reviewWeakPoints && profile != null) {
+        WeakPointsDialog(profile, onDismiss = { reviewWeakPoints = false }) { list ->
+            vm.saveWeakPoints(list)
+            reviewWeakPoints = false
+        }
+    }
 }
 
-fun sessionMeta(day: TrainingDay): String =
-    "${day.items.size} exercise${if (day.items.size == 1) "" else "s"} · ≈ ${Periodization.estimateMinutes(day.items)} min"
+/** Shown when the weak points were never entered, or every few weeks (set in Options → Training). */
+@Composable
+private fun WeakPointsCheckIn(profile: UserProfile, today: Long, onReview: () -> Unit, onKeep: () -> Unit) {
+    SectionCard {
+        SectionLabel("Your weak points", color = Leaf)
+        if (profile.weakPointsCheckedOn == 0L && profile.weakPoints.isEmpty()) {
+            Text("Which techniques do you want to work on? Technique blocks and warm-up drills are built around them.", fontSize = 14.sp)
+        } else {
+            val weeks = ((today - profile.weakPointsCheckedOn) / 7).coerceAtLeast(1)
+            Text("$weeks weeks since you last checked. Still the same?", fontSize = 14.sp)
+            if (profile.weakPoints.isNotEmpty()) {
+                Text(profile.weakPoints.mapIndexed { i, w -> "${i + 1}. ${w.label}" }.joinToString("  "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            PrimaryButton(if (profile.weakPoints.isEmpty()) "Pick them" else "Update", onReview, icon = null)
+            if (profile.weakPoints.isNotEmpty()) TextButton(onClick = onKeep) { Text("Still the same") }
+        }
+    }
+}
+
+@Composable
+private fun WeakPointsDialog(profile: UserProfile, onDismiss: () -> Unit, onSave: (List<WeakPoint>) -> Unit) {
+    var list by remember { mutableStateOf(profile.weakPoints) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Weak points") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Tap in order of priority – the first one is the main focus of your technique sessions.", style = MaterialTheme.typography.bodySmall)
+                WeakPointPicker(list, routes = Discipline.ROUTES in profile.disciplines) { list = it }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(list) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+fun sessionMeta(day: TrainingDay): String {
+    val unit = if (day.isClimbing) "block" else "exercise"
+    return "${day.items.size} $unit${if (day.items.size == 1) "" else "s"} · ≈ ${formatMinutes(Periodization.estimateMinutes(day.items))}"
+}
 
 /** Compact long-term overview: one segment per week of the cycle, current week raised. */
 @Composable
@@ -256,7 +317,7 @@ private fun PlanStrip(s: TrainingState, onOpenPlan: () -> Unit) {
 
 @Composable
 private fun DayRow(day: TrainingDay, onClick: () -> Unit) {
-    val mobilityOnly = day.items.isNotEmpty() && day.title.startsWith("Mobility")
+    val mobilityOnly = day.kind == SessionKind.FLEXIBILITY || day.kind == SessionKind.RECOVERY
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -282,7 +343,9 @@ private fun DayRow(day: TrainingDay, onClick: () -> Unit) {
             val detail = if (day.isRest) {
                 "Recover"
             } else {
-                day.items.take(2).joinToString(", ") { shortName(it.exercise.name) } + if (day.items.size > 2) " +${day.items.size - 2}" else ""
+                // Duration, then the heart of the session (warm-up and cool-down left out).
+                val core = day.items.filter { it.section != Section.WARM_UP && it.section != Section.COOL_DOWN }.ifEmpty { day.items }
+                "≈ ${formatMinutes(Periodization.estimateMinutes(day.items))} · " + core.take(2).joinToString(", ") { shortName(it.exercise.name) }
             }
             Text("${day.epochDay.asDate("EEE")} · $detail", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
@@ -315,7 +378,7 @@ fun EmptyProfile(onSetupProfile: () -> Unit) {
 private fun EquipmentDialog(selected: List<Equipment>, onToggle: (Equipment) -> Unit, onDone: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text("Available equipment") },
+        title = { Text("Equipment at your gym") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -374,7 +437,18 @@ fun SessionScreen(
             if (d.isRest) {
                 item { Text("Full rest – sleep, eat, let tendons remodel.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            items(d.items.size) { i -> ExerciseCard(i + 1, d.items[i]) { onOpenExercise(i) } }
+            d.items.forEachIndexed { i, p ->
+                if (i == 0 || d.items[i - 1].section != p.section) {
+                    item(key = "section-$i") {
+                        val minutes = d.items.drop(i).takeWhile { it.section == p.section }.let { Periodization.estimateMinutes(it) }
+                        Row(Modifier.padding(top = if (i == 0) 0.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            SectionLabel(p.section.label, Modifier.weight(1f))
+                            Text("≈ ${formatMinutes(minutes)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                item(key = "item-$i") { ExerciseCard(i + 1, p) { onOpenExercise(i) } }
+            }
         }
         if (d.isBenchmark || d.items.any { it.isTimed }) {
             BottomActionBar {
@@ -390,7 +464,11 @@ fun SessionScreen(
                         onOpenTimer()
                     })
                     Text(
-                        "Runs every exercise in order with a 1-minute set-up between them. Tap an exercise for details.",
+                        if (d.isClimbing) {
+                            "Runs every block in order with a 1-minute set-up between them. Done with a climbing block early? Tap skip."
+                        } else {
+                            "Runs every exercise in order with a 1-minute set-up between them. Tap an exercise for details."
+                        },
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -425,9 +503,13 @@ private fun ExerciseCard(number: Int, p: Prescription, onClick: () -> Unit) {
     ) {
         NumberBadge(number.toString(), categoryColor(p.exercise.category))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            SectionLabel(p.exercise.category.label)
+            // The section heading above already says "Warm-up" or "Cool-down"; the category only adds information otherwise.
+            if (!p.section.label.startsWith(p.exercise.category.label, ignoreCase = true)) SectionLabel(p.exercise.category.label)
             Text(shortName(p.exercise.name), fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(p.summary, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (p.steps.isNotEmpty() && p.exercise.id !in setOf("warm_hangboard_ladder", "warm_hangboard_light")) {
+                p.steps.take(4).forEach { step -> Text("• $step", fontSize = 12.sp, lineHeight = 16.sp) }
+            }
             p.substitutedFor?.let { Text("Replaces ${shortName(it)}", fontSize = 12.sp, color = Sky) }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -466,10 +548,18 @@ fun ExerciseScreen(week: Int, day: Int, index: Int, onOpenTimer: () -> Unit, onB
                 p.substitutedFor?.let { Text("Replaces $it – equipment not available", fontSize = 13.sp, color = Sky) }
             }
             val work = Periodization.workLabel(ex)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (p.isBlock || ex.id in Periodization.CUSTOM_TIMERS) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatTile("Sets", p.sets.toString(), Modifier.weight(1f))
-                    if (p.workSec > 0) {
+                    StatTile("Duration", "≈ ${formatMinutes(Periodization.estimateMinutes(listOf(p)) - 1)}", Modifier.weight(1f), highlight = true)
+                    StatTile("Part", p.section.label, Modifier.weight(1f))
+                }
+            } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val problems = ex.id in Periodization.ATTEMPTS || ex.id == "climb_4x4"
+                    StatTile(if (problems) "Problems" else "Sets", p.sets.toString(), Modifier.weight(1f))
+                    if (problems) {
+                        StatTile(if (ex.id == "climb_4x4") "Laps each" else "Attempts each", p.reps.toString(), Modifier.weight(1f))
+                    } else if (p.workSec > 0) {
                         StatTile(if (p.reps > 1) "$work × ${p.reps}" else work, formatDuration(p.workSec), Modifier.weight(1f))
                     } else {
                         StatTile("Reps", p.reps.toString(), Modifier.weight(1f))
@@ -477,7 +567,12 @@ fun ExerciseScreen(week: Int, day: Int, index: Int, onOpenTimer: () -> Unit, onB
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatTile(
-                        if (p.repRestSec > 0) "Rest rep / set" else "Rest",
+                        when {
+                            ex.id in Periodization.ATTEMPTS -> "Rest try / problem"
+                            ex.id == "climb_4x4" -> "Rest lap / problem"
+                            p.repRestSec > 0 -> "Rest rep / set"
+                            else -> "Rest"
+                        },
                         when {
                             p.repRestSec > 0 -> "${formatDuration(p.repRestSec)} / ${formatDuration(p.setRestSec)}"
                             p.setRestSec > 0 -> formatDuration(p.setRestSec)
@@ -485,20 +580,35 @@ fun ExerciseScreen(week: Int, day: Int, index: Int, onOpenTimer: () -> Unit, onB
                         },
                         Modifier.weight(1f),
                     )
-                    StatTile(
-                        p.intensity?.let { "Load · ${(it * 100).toInt()} %" } ?: "Load",
-                        p.load.ifEmpty { "—" },
-                        Modifier.weight(1f),
-                        highlight = p.load.endsWith("kg"),
-                    )
+                    if (ex.category == com.mango.data.ExerciseCategory.CLIMBING && p.load.isEmpty()) {
+                        StatTile("Each go", "≈ ${formatDuration(p.workSec)}", Modifier.weight(1f))
+                    } else {
+                        StatTile(
+                            p.intensity?.let { "Load · ${(it * 100).toInt()} %" } ?: "Load",
+                            p.load.ifEmpty { "—" },
+                            Modifier.weight(1f),
+                            highlight = p.load.endsWith("kg"),
+                        )
+                    }
                 }
                 if (p.loadText.contains("no weights") || p.loadText.contains("assist")) {
                     Text(p.loadText, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            if (p.steps.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionLabel("Steps")
+                    p.steps.forEachIndexed { i, step ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("${i + 1}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = categoryColor(ex.category))
+                            Text(step, fontSize = 15.sp, lineHeight = 21.sp)
+                        }
+                    }
+                }
+            }
             if (ex.cues.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel("How to")
+                    SectionLabel(if (p.steps.isNotEmpty()) "Keep in mind" else "How to")
                     ex.cues.forEach { cue ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Filled.Check, contentDescription = null, tint = Leaf, modifier = Modifier.size(18.dp))
@@ -562,7 +672,7 @@ fun PlanScreen(onOpenSession: (week: Int, day: Int) -> Unit, onBack: () -> Unit)
                 if (profile != null) {
                     Text(
                         (if (profile.programMode == ProgramMode.EVERGREEN) "Evergreen 16-week cycle" else "${profile.programWeeks}-week program") +
-                            " · ${profile.goal.label} · tap a block, then a week, for details",
+                            " · ${climbingSummary(profile)} · tap a block, then a week, for details",
                         fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

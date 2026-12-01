@@ -35,6 +35,7 @@ class MaxTestsTest {
         Periodization.build(profile.copy(equipment = equipment), exercises, benchmarks, start)
 
     private fun ids(d: TrainingDay) = d.items.map { it.exercise.id }
+    private fun tests(d: TrainingDay) = d.items.filter { it.section == Section.TEST }.map { it.exercise.id }
 
     @Test fun everyTestHasItsExercise() {
         MaxTest.entries.forEach { t ->
@@ -58,11 +59,13 @@ class MaxTestsTest {
     @Test fun deloadWeeksEndWithTwoTestDays() {
         weeks(listOf(allTested)).filter { it.isDeload }.forEach { w ->
             assertEquals(
-                listOf("bench_front_lever_hold", "bench_pullup_max", "bench_dip_rm", "bench_press_rm", "bench_pushup_max", "mob_doorway_pec"),
+                listOf("warm_general", "warm_shoulders", "bench_front_lever_hold", "bench_pullup_max", "bench_dip_rm", "bench_press_rm", "bench_pushup_max", "mob_doorway_pec"),
                 ids(w.days[4]),
             )
             assertTrue(w.days[4].isBenchmark)
-            assertEquals(listOf("bench_max_hang_5s", "bench_pullup_1rm"), ids(w.days[6]))
+            assertEquals(listOf("bench_max_hang_5s", "bench_pullup_1rm"), tests(w.days[6]))
+            // Fingers are tested after a full warm-up: hangboard ladder and easy climbing.
+            assertEquals(listOf("warm_general", "warm_shoulders", "warm_hangboard_ladder", "climb_easy_ladder"), ids(w.days[6]).take(4))
         }
         // Ordinary weeks have no tests.
         weeks(listOf(allTested)).filter { !it.isDeload }.forEach { w -> assertTrue(w.days.none { it.isBenchmark }) }
@@ -70,7 +73,7 @@ class MaxTestsTest {
 
     @Test fun firstWeekCalibratesWhatWasNeverTested() {
         val fresh = weeks(emptyList())[0]
-        assertEquals(listOf("bench_max_hang_5s", "bench_pullup_1rm", "mob_scap_pullups"), ids(fresh.days[0]))
+        assertEquals(listOf("bench_max_hang_5s", "bench_pullup_1rm"), tests(fresh.days[0]))
         assertTrue(fresh.days[3].isBenchmark)
         assertTrue("bench_dip_rm" in ids(fresh.days[3]))
         // Only the missing tests are calibrated; with everything tested, week 1 is a normal week.
@@ -94,8 +97,8 @@ class MaxTestsTest {
         assertTrue(item(0, 1, "push_deficit_pushups").reps == exercises.getValue("push_deficit_pushups").reps)
         // Week 2 (Base, mid-block intensity): push-ups 50 % of 30, dips 75 % of (70 + 20) − 70, tuck front lever 60 % of 20 s.
         assertEquals(15, item(1, 1, "push_deficit_pushups").reps)
-        assertEquals("BW − 2.5 kg assist · 75%", item(1, 4, "push_dips").loadText)
-        assertEquals(12, item(1, 0, "core_front_lever_tuck").workSec)
+        assertEquals("BW − 2.5 kg assist · 75%", item(1, 1, "push_dips").loadText)
+        assertEquals(12, item(1, 1, "core_front_lever_tuck").workSec)
         // Max Strength block: overhead press at 72.5 % of the 50 kg 1RM in its first week → 36 kg.
         assertTrue(item(4, 1, "push_ohp").loadText, item(4, 1, "push_ohp").loadText.startsWith("≈ 36 kg"))
         // Without weights, tempo pull-ups take half the max reps.
@@ -125,7 +128,7 @@ class MaxTestsTest {
 
     @Test fun testSummariesReadAsAttempts() {
         val day7 = weeks(listOf(allTested))[3].days[6]
-        assertEquals("Up to 5 attempts · rest 3:00", day7.items.first().summary)
+        assertEquals("Up to 5 attempts · rest 3:00", day7.items.first { it.section == Section.TEST }.summary)
         assertEquals("1 all-out set", weeks(listOf(allTested))[3].days[4].items.first { it.exercise.id == "bench_pushup_max" }.summary)
     }
 }

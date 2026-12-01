@@ -6,10 +6,12 @@ import android.net.NetworkCapabilities
 import com.mango.domain.DailyTargets
 import com.mango.domain.FoodMatcher
 import com.mango.domain.FoodPreferences
+import com.mango.domain.Grades
 import com.mango.domain.MealPlanner
 import com.mango.domain.NutritionEngine
 import com.mango.domain.Periodization
 import com.mango.domain.PlanRequest
+import com.mango.domain.Sessions
 import com.mango.domain.ShoppingItem
 import com.mango.domain.StockItem
 import com.mango.domain.KitchenPrep
@@ -134,6 +136,14 @@ class Repository(private val context: Context, private val db: MangoDatabase) {
             dislikedIngredients = p.dislikedIngredients.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct(),
             programWeeks = p.programWeeks.coerceIn(4, 52),
             breakfastVariety = p.breakfastVariety.coerceIn(2, 7),
+            climbingDays = p.climbingDays.coerceIn(Sessions.MIN_DAYS, Sessions.MAX_DAYS),
+            disciplines = Discipline.entries.filter { it in p.disciplines }.ifEmpty { listOf(Discipline.BOULDER) },
+            boulderMax = p.boulderMax.takeIf(Grades::isFont) ?: UserProfile().boulderMax,
+            boulderFlash = p.boulderFlash.takeIf(Grades::isFont) ?: UserProfile().boulderFlash,
+            routeMax = p.routeMax.takeIf(Grades::isFrench) ?: UserProfile().routeMax,
+            routeOnsight = p.routeOnsight.takeIf(Grades::isFrench) ?: UserProfile().routeOnsight,
+            weakPoints = p.weakPoints.distinct(),
+            weakPointsEveryWeeks = p.weakPointsEveryWeeks.coerceIn(2, 12),
         )
         val previous = profileDao.get()
         profileDao.upsert(clean)
@@ -145,6 +155,12 @@ class Repository(private val context: Context, private val db: MangoDatabase) {
     suspend fun updateEquipment(equipment: Collection<Equipment>) {
         val p = profileDao.get() ?: throw IllegalStateException("Create your profile first")
         profileDao.upsert(p.copy(equipment = Equipment.entries.filter { it in equipment }))
+    }
+
+    /** Weak points reviewed today: technique blocks follow the new list, the next check-in is counted from today. */
+    suspend fun updateWeakPoints(weakPoints: List<WeakPoint>) {
+        val p = profileDao.get() ?: throw IllegalStateException("Create your profile first")
+        profileDao.upsert(p.copy(weakPoints = weakPoints.distinct(), weakPointsCheckedOn = today()))
     }
 
     /** Test-day results (by test key); the program adapts from tomorrow. Same-day entries are merged. */

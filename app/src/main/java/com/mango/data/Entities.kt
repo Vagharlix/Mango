@@ -37,6 +37,10 @@ enum class MealStatus { PLANNED, COOKED, SKIPPED }
 enum class FoodCategory { PRODUCE, PROTEIN, DAIRY, GRAIN, LEGUME, NUT_SEED, FAT_OIL, PANTRY, SPICE, OTHER }
 
 enum class ExerciseCategory(val label: String) {
+    WARM_UP("Warm-up"),
+    TECHNIQUE("Technique"),
+    COOL_DOWN("Cool-down"),
+    RECOVERY("Recovery"),
     FINGERBOARD("Fingerboard"),
     CLIMBING("Climbing"),
     PULL("Pull"),
@@ -50,8 +54,9 @@ enum class ExerciseCategory(val label: String) {
 enum class Equipment(val label: String) {
     FINGERBOARD("Hangboard / fingerboard"),
     LIFTING_EDGE("No-hang lifting edge / block"),
-    BOULDER_WALL("Bouldering wall / board"),
+    BOULDER_WALL("Bouldering wall"),
     ROPE_WALL("Rope / lead wall"),
+    TRAINING_BOARD("Training board (Kilter, Moon, Tension…)"),
     CAMPUS_BOARD("Campus board"),
     PULL_UP_BAR("Pull-up bar / hangboard jugs"),
     RINGS("Gymnastic rings"),
@@ -66,6 +71,34 @@ enum class Equipment(val label: String) {
         /** A typical climbing gym: everything except the niche no-hang edge. */
         val DEFAULT: List<Equipment> = entries - LIFTING_EDGE
     }
+}
+
+/** What the athlete climbs; strength and power are trained on boulders, endurance on routes when both are ticked. */
+enum class Discipline(val label: String) {
+    BOULDER("Bouldering"),
+    ROUTES("Routes"),
+}
+
+/**
+ * Techniques the athlete wants to work on. The first one is the main focus of every technique block until the
+ * next check-in; the others rotate through the warm-up drills. [routes] = only offered to route climbers.
+ */
+enum class WeakPoint(val label: String, val routes: Boolean = false) {
+    FOOTWORK("Precise footwork"),
+    SLAB("Slab & smearing"),
+    STEEP("Steep terrain & body tension"),
+    BODY_POSITION("Body positioning"),
+    HEEL_TOE("Heel & toe hooks"),
+    DYNAMIC("Dynamic moves"),
+    CRIMPS("Crimps"),
+    SLOPERS("Slopers"),
+    COMPRESSION("Pinches & compression"),
+    HIGH_STEPS("High steps & rock-overs"),
+    MANTLES("Mantles & top-outs"),
+    READING("Reading & flashing"),
+    RESTING("Resting & shaking out", routes = true),
+    CLIPPING("Clipping & pacing", routes = true),
+    COMMITMENT("Commitment & lead falls", routes = true),
 }
 
 /** Kitchen appliances some recipes or prep methods need (the user ticks what they have). */
@@ -133,6 +166,20 @@ data class UserProfile(
     val kitchen: List<KitchenTool> = emptyList(),
     /** Day a whole chicken was bought and still needs breaking down (0 = nothing to do). */
     val breakdownOn: Long = 0,
+    /** Climbing sessions per week (2-5); the other days get shorter strength, recovery or mobility sessions. */
+    val climbingDays: Int = 3,
+    val disciplines: List<Discipline> = listOf(Discipline.BOULDER),
+    /** Hardest boulder climbed lately and hardest flashed, Fontainebleau scale ("6B+"). */
+    val boulderMax: String = "6B+",
+    val boulderFlash: String = "6A+",
+    /** Hardest route redpointed lately and hardest onsighted, French scale ("6c"). */
+    val routeMax: String = "6c",
+    val routeOnsight: String = "6b",
+    /** Techniques to work on, main focus first. */
+    val weakPoints: List<WeakPoint> = emptyList(),
+    /** Day the weak points were last reviewed (0 = never) and how often Mango asks again. */
+    val weakPointsCheckedOn: Long = 0,
+    val weakPointsEveryWeeks: Int = 4,
 )
 
 /** Nutrients per 100 g. Values from USDA FoodData Central. */
@@ -272,6 +319,10 @@ data class Exercise(
     /** Equipment needed: every group must be satisfied by at least one item (e.g. [[BOULDER_WALL, ROPE_WALL]]). */
     val requires: List<List<Equipment>> = emptyList(),
     val source: String = "",
+    /** Planned length of an untimed block (easy climbing, technique drill…); 0 = timed by sets and rests. */
+    val minutes: Int = 0,
+    /** Step-by-step instructions; the session builder can personalise them (grades, weak points). */
+    val steps: List<String> = emptyList(),
 ) {
     fun isAvailable(equipment: Collection<Equipment>): Boolean = requires.all { group -> group.any { it in equipment } }
 }

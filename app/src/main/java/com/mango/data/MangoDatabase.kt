@@ -192,6 +192,10 @@ class Converters {
     @TypeConverter fun toSwaps(v: String): Map<String, String> = json.decodeFromString(v)
     @TypeConverter fun fromResults(v: Map<String, Double>): String = json.encodeToString(v)
     @TypeConverter fun toResults(v: String): Map<String, Double> = json.decodeFromString(v)
+    @TypeConverter fun fromDisciplines(v: List<Discipline>): String = json.encodeToString(v)
+    @TypeConverter fun toDisciplines(v: String): List<Discipline> = json.decodeFromString(v)
+    @TypeConverter fun fromWeakPoints(v: List<WeakPoint>): String = json.encodeToString(v)
+    @TypeConverter fun toWeakPoints(v: String): List<WeakPoint> = json.decodeFromString(v)
     @TypeConverter fun fromTools(v: List<KitchenTool>): String = json.encodeToString(v)
     @TypeConverter fun toTools(v: String): List<KitchenTool> = json.decodeFromString(v)
     @TypeConverter fun fromIngredients(v: List<RecipeIngredient>): String = json.encodeToString(v)
@@ -203,7 +207,7 @@ class Converters {
         UserProfile::class, Food::class, BarcodeProduct::class, PantryItem::class,
         Recipe::class, MealSlot::class, Exercise::class, Benchmark::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -299,9 +303,30 @@ abstract class MangoDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v9: climbing settings (sessions per week, bouldering and/or routes, grades, weak points) and untimed
+         * exercise blocks with steps. Route-focused profiles keep routes.
+         */
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN climbingDays INTEGER NOT NULL DEFAULT 3")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN disciplines TEXT NOT NULL DEFAULT '[\"BOULDER\"]'")
+                db.execSQL("UPDATE user_profile SET disciplines = '[\"ROUTES\"]' WHERE goal = 'SPORT_CLIMBING'")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN boulderMax TEXT NOT NULL DEFAULT '6B+'")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN boulderFlash TEXT NOT NULL DEFAULT '6A+'")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN routeMax TEXT NOT NULL DEFAULT '6c'")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN routeOnsight TEXT NOT NULL DEFAULT '6b'")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN weakPoints TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN weakPointsCheckedOn INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN weakPointsEveryWeeks INTEGER NOT NULL DEFAULT 4")
+                db.execSQL("ALTER TABLE exercises ADD COLUMN minutes INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE exercises ADD COLUMN steps TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
         fun create(context: Context): MangoDatabase =
             Room.databaseBuilder(context, MangoDatabase::class.java, "mango.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .fallbackToDestructiveMigration()
                 .build()
     }

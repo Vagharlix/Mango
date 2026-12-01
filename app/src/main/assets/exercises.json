@@ -21,7 +21,9 @@
    ]
   ],
   "source": "Lattice Training fingerboard methodology; López-Rivera & González-Badillo (2012) Sports Technology 5:100-110; Medernach et al. (2015) J Strength Cond Res 29:3093-3102",
-  "intensity": 0.65
+  "intensity": 0.65,
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "fb_max_hangs_10s",
@@ -45,7 +47,9 @@
    ]
   ],
   "source": "Lattice Training fingerboard methodology; López-Rivera & González-Badillo (2012) Sports Technology 5:100-110; Hörst (2016)",
-  "intensity": 0.85
+  "intensity": 0.85,
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "fb_density_hangs",
@@ -69,7 +73,9 @@
    ]
   ],
   "source": "Lattice Training density hangs; Baar K. (2017) Sports Med 47(Suppl 1):5-11 (tendon loading)",
-  "intensity": 0.55
+  "intensity": 0.55,
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "climb_arc",
@@ -93,30 +99,34 @@
     "ROPE_WALL"
    ]
   ],
-  "source": "Hörst E. Training for Climbing, 3rd ed. (2016)"
+  "source": "Hörst E. Training for Climbing, 3rd ed. (2016)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "climb_limit_bouldering",
   "name": "Limit Bouldering",
   "category": "CLIMBING",
-  "description": "4-6 boulders at or near your maximum grade, 3-5 quality attempts each, with 3 min rest between attempts. Builds maximal recruitment and movement skill.",
+  "description": "3-4 problems 1-2 grades above your max, broken into sections of 3-5 moves tried at your absolute max. Sending isn't the goal: short, all-out efforts with full rest build strength and power. Never two days in a row, ideally no more than twice a week.",
   "cues": [
    "Full rest between attempts",
-   "Stop when attempts get sloppy",
-   "Mix steep, crimpy and dynamic styles"
+   "Stop when your power drops",
+   "Steep walls and small holds"
   ],
-  "sets": 5,
-  "reps": 1,
-  "workSec": 60,
-  "repRestSec": 0,
-  "setRestSec": 180,
+  "sets": 3,
+  "reps": 4,
+  "workSec": 30,
+  "repRestSec": 180,
+  "setRestSec": 300,
   "loadBasis": "NONE",
   "requires": [
    [
     "BOULDER_WALL"
    ]
   ],
-  "source": "Hörst E. Training for Climbing, 3rd ed. (2016); Lattice Training"
+  "source": "Hanes L. / Hörst E. Limit bouldering (2025); Lattice Training / BMC: How to train for bouldering",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "climb_4x4",
@@ -124,8 +134,8 @@
   "category": "CLIMBING",
   "description": "Four boulders climbed back-to-back (one set), rested 4 min, repeated 4 times. Classic anaerobic power-endurance protocol.",
   "cues": [
-   "Choose problems 3-4 grades below max",
-   "Minimal rest between problems within a set",
+   "Problems 2-4 grades below your max",
+   "Little rest between laps",
    "Stop if technique fails"
   ],
   "sets": 4,
@@ -139,7 +149,9 @@
     "BOULDER_WALL"
    ]
   ],
-  "source": "Hörst E. Training for Climbing, 3rd ed. (2016)"
+  "source": "Hörst E. Training for Climbing, 3rd ed. (2016); TrainingBeta",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "climb_route_intervals",
@@ -162,7 +174,9 @@
     "ROPE_WALL"
    ]
   ],
-  "source": "Hörst E. Training for Climbing, 3rd ed. (2016)"
+  "source": "Hörst E. Training for Climbing, 3rd ed. (2016)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "climb_campus_ladders",
@@ -185,13 +199,15 @@
     "CAMPUS_BOARD"
    ]
   ],
-  "source": "Hörst E. Training for Climbing, 3rd ed. (2016); Lattice Training"
+  "source": "Hörst E. Training for Climbing, 3rd ed. (2016); Lattice Training",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "climb_projecting",
   "name": "Performance Climbing / Projecting",
   "category": "CLIMBING",
-  "description": "Low-volume, high-quality attempts on goal routes or boulders. Used in the taper/peak phase to express fitness gained.",
+  "description": "High-quality attempts on projects between your flash and max grades (or redpoint burns on routes), with long rests.",
   "cues": [
    "Long rests",
    "Visualise sequences",
@@ -209,7 +225,9 @@
     "ROPE_WALL"
    ]
   ],
-  "source": "Hörst E. Training for Climbing, 3rd ed. (2016)"
+  "source": "Hörst E. Training for Climbing, 3rd ed. (2016)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "pull_weighted_volume",
@@ -237,7 +255,9 @@
    ]
   ],
   "source": "ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708)",
-  "intensity": 0.75
+  "intensity": 0.75,
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "pull_weighted_strength",
@@ -265,7 +285,9 @@
    ]
   ],
   "source": "ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708)",
-  "intensity": 0.875
+  "intensity": 0.875,
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "pull_explosive",
@@ -289,7 +311,9 @@
     "RINGS"
    ]
   ],
-  "source": "ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708); Hörst (2016)"
+  "source": "ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708); Hörst (2016)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "push_ohp",
@@ -313,7 +337,9 @@
    ]
   ],
   "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor; ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708)",
-  "intensity": 0.75
+  "intensity": 0.75,
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "push_dips",
@@ -338,7 +364,9 @@
    ]
   ],
   "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor; ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708)",
-  "intensity": 0.75
+  "intensity": 0.75,
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "push_deficit_pushups",
@@ -358,7 +386,9 @@
   "loadBasis": "PUSHUP_REPS",
   "requires": [],
   "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor",
-  "intensity": 0.5
+  "intensity": 0.5,
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "push_reverse_wrist_curl",
@@ -382,7 +412,9 @@
     "RESISTANCE_BAND"
    ]
   ],
-  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor"
+  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "core_front_lever_tuck",
@@ -407,7 +439,9 @@
    ]
   ],
   "source": "Hörst (2016); progressive calisthenics",
-  "intensity": 0.6
+  "intensity": 0.6,
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "core_front_lever_adv",
@@ -432,7 +466,9 @@
    ]
   ],
   "source": "Hörst (2016)",
-  "intensity": 0.35
+  "intensity": 0.35,
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "core_front_lever_raises",
@@ -456,7 +492,9 @@
     "RINGS"
    ]
   ],
-  "source": "Hörst (2016)"
+  "source": "Hörst (2016)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "core_dragonflag",
@@ -479,7 +517,9 @@
     "BENCH"
    ]
   ],
-  "source": "Progressive calisthenics; Hörst (2016)"
+  "source": "Progressive calisthenics; Hörst (2016)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "core_hanging_leg_raise",
@@ -503,7 +543,9 @@
     "RINGS"
    ]
   ],
-  "source": "Hörst (2016)"
+  "source": "Hörst (2016)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "core_hollow_body",
@@ -522,7 +564,9 @@
   "setRestSec": 60,
   "loadBasis": "BODYWEIGHT",
   "requires": [],
-  "source": "Gymnastics conditioning literature"
+  "source": "Gymnastics conditioning literature",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "core_pike_compression",
@@ -541,7 +585,9 @@
   "setRestSec": 60,
   "loadBasis": "BODYWEIGHT",
   "requires": [],
-  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003)"
+  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_jefferson_curl",
@@ -565,7 +611,9 @@
     "WEIGHTS"
    ]
   ],
-  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003); Afonso et al. (2021) Sports Med 51:1305 (strength training vs stretching for ROM)"
+  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003); Afonso et al. (2021) Sports Med 51:1305 (strength training vs stretching for ROM)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_cossack_squat",
@@ -584,7 +632,9 @@
   "setRestSec": 60,
   "loadBasis": "BODYWEIGHT",
   "requires": [],
-  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003)"
+  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_frog_stretch",
@@ -603,7 +653,9 @@
   "setRestSec": 30,
   "loadBasis": "NONE",
   "requires": [],
-  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003); ACSM Guidelines (2021): 30-60 s static holds"
+  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003); ACSM Guidelines (2021): 30-60 s static holds",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_middle_split",
@@ -622,7 +674,9 @@
   "setRestSec": 30,
   "loadBasis": "NONE",
   "requires": [],
-  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003)"
+  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_90_90",
@@ -641,7 +695,9 @@
   "setRestSec": 30,
   "loadBasis": "NONE",
   "requires": [],
-  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003)"
+  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_couch_stretch",
@@ -660,7 +716,9 @@
   "setRestSec": 30,
   "loadBasis": "NONE",
   "requires": [],
-  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003)"
+  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_pancake",
@@ -679,7 +737,9 @@
   "setRestSec": 30,
   "loadBasis": "NONE",
   "requires": [],
-  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003)"
+  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_wall_slides",
@@ -698,7 +758,9 @@
   "setRestSec": 45,
   "loadBasis": "NONE",
   "requires": [],
-  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor"
+  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_ytw",
@@ -717,7 +779,9 @@
   "setRestSec": 45,
   "loadBasis": "NONE",
   "requires": [],
-  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor"
+  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_german_hang",
@@ -741,7 +805,9 @@
     "RINGS"
    ]
   ],
-  "source": "Gymnastics conditioning; Vagy J. Climb Injury-Free (2016), The Climbing Doctor"
+  "source": "Gymnastics conditioning; Vagy J. Climb Injury-Free (2016), The Climbing Doctor",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_thoracic_rotation",
@@ -760,7 +826,9 @@
   "setRestSec": 30,
   "loadBasis": "NONE",
   "requires": [],
-  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor"
+  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_band_external_rotation",
@@ -783,7 +851,9 @@
     "RESISTANCE_BAND"
    ]
   ],
-  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor"
+  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_scap_pullups",
@@ -807,7 +877,9 @@
     "RINGS"
    ]
   ],
-  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor"
+  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_doorway_pec",
@@ -826,7 +898,9 @@
   "setRestSec": 30,
   "loadBasis": "NONE",
   "requires": [],
-  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor"
+  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "bench_max_hang_5s",
@@ -849,7 +923,9 @@
     "FINGERBOARD"
    ]
   ],
-  "source": "Lattice Training fingerboard methodology; López-Rivera & González-Badillo (2012) Sports Technology 5:100-110"
+  "source": "Lattice Training fingerboard methodology; López-Rivera & González-Badillo (2012) Sports Technology 5:100-110",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "bench_pullup_1rm",
@@ -876,7 +952,9 @@
     "WEIGHTS"
    ]
   ],
-  "source": "ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708)"
+  "source": "ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "bench_pullup_max",
@@ -900,7 +978,9 @@
     "RINGS"
    ]
   ],
-  "source": "ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708)"
+  "source": "ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "bench_front_lever_hold",
@@ -924,7 +1004,9 @@
     "RINGS"
    ]
   ],
-  "source": "Hörst (2016); progressive calisthenics"
+  "source": "Hörst (2016); progressive calisthenics",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "bench_dip_rm",
@@ -948,7 +1030,9 @@
     "RINGS"
    ]
   ],
-  "source": "Epley B. (1985) Poundage Chart; LeSuer, McCormick & Mayhew (1997) J Strength Cond Res 11:211-213 (rep-max prediction)"
+  "source": "Epley B. (1985) Poundage Chart; LeSuer, McCormick & Mayhew (1997) J Strength Cond Res 11:211-213 (rep-max prediction)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "bench_press_rm",
@@ -971,7 +1055,9 @@
     "DUMBBELLS"
    ]
   ],
-  "source": "Epley B. (1985) Poundage Chart; LeSuer, McCormick & Mayhew (1997) J Strength Cond Res 11:211-213 (rep-max prediction)"
+  "source": "Epley B. (1985) Poundage Chart; LeSuer, McCormick & Mayhew (1997) J Strength Cond Res 11:211-213 (rep-max prediction)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "bench_pushup_max",
@@ -990,7 +1076,9 @@
   "setRestSec": 0,
   "loadBasis": "NONE",
   "requires": [],
-  "source": "ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708)"
+  "source": "ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "push_finger_extensions",
@@ -1009,7 +1097,9 @@
   "setRestSec": 45,
   "loadBasis": "NONE",
   "requires": [],
-  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor"
+  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "fb_edge_lift_max",
@@ -1035,7 +1125,9 @@
     "WEIGHTS"
    ]
   ],
-  "source": "Lattice Training no-hang protocols; Nelson T. (Camp4 Human Performance) edge-lifting method"
+  "source": "Lattice Training no-hang protocols; Nelson T. (Camp4 Human Performance) edge-lifting method",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "fb_edge_lift_repeaters",
@@ -1061,7 +1153,9 @@
     "WEIGHTS"
    ]
   ],
-  "source": "Lattice Training fingerboard methodology; López-Rivera & González-Badillo (2012) Sports Technology 5:100-110"
+  "source": "Lattice Training fingerboard methodology; López-Rivera & González-Badillo (2012) Sports Technology 5:100-110",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "pull_bodyweight_tempo",
@@ -1086,7 +1180,9 @@
    ]
   ],
   "source": "ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708); Schoenfeld et al. (2015) Sports Med 45:577 (tempo)",
-  "intensity": 0.5
+  "intensity": 0.5,
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "pull_band_rows",
@@ -1109,7 +1205,9 @@
     "RESISTANCE_BAND"
    ]
   ],
-  "source": "ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708)"
+  "source": "ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "pull_inverted_rows",
@@ -1128,7 +1226,9 @@
   "setRestSec": 90,
   "loadBasis": "BODYWEIGHT",
   "requires": [],
-  "source": "ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708)"
+  "source": "ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "push_pike_pushups",
@@ -1148,7 +1248,9 @@
   "loadBasis": "PUSHUP_REPS",
   "requires": [],
   "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor; ACSM Position Stand: Progression Models in Resistance Training (Med Sci Sports Exerc 2009;41:687-708)",
-  "intensity": 0.3
+  "intensity": 0.3,
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_seated_pike",
@@ -1167,7 +1269,9 @@
   "setRestSec": 30,
   "loadBasis": "NONE",
   "requires": [],
-  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003)"
+  "source": "Kurz T. Stretching Scientifically, 4th ed. (2003)",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_sidelying_er",
@@ -1186,7 +1290,9 @@
   "setRestSec": 45,
   "loadBasis": "NONE",
   "requires": [],
-  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor"
+  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor",
+  "minutes": 0,
+  "steps": []
  },
  {
   "id": "mob_scap_pushups",
@@ -1205,6 +1311,562 @@
   "setRestSec": 45,
   "loadBasis": "BODYWEIGHT",
   "requires": [],
-  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor"
+  "source": "Vagy J. Climb Injury-Free (2016), The Climbing Doctor",
+  "minutes": 0,
+  "steps": []
+ },
+ {
+  "id": "warm_general",
+  "name": "General Warm-up",
+  "category": "WARM_UP",
+  "description": "Raises body temperature and heart rate, then takes the joints through their full range. Climb Strong: 5-15 min, until you are warm and just starting to sweat while still able to talk.",
+  "cues": [
+   "Warm, breathing up, still able to talk",
+   "Full range, no forcing"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [],
+  "source": "Bechtel S. Effective Warm-Ups, Climb Strong; Hörst E. Training for Climbing podcast #67 (2021)",
+  "minutes": 8,
+  "steps": [
+   "5 min easy cardio: bike, rower, skipping or very easy traversing",
+   "Arm circles 10 each way, cat-cow × 8",
+   "World's greatest stretch × 5 per side, bodyweight squats × 10",
+   "Band pull-aparts × 15 (or wall slides × 10)"
+  ]
+ },
+ {
+  "id": "warm_shoulders",
+  "name": "Shoulder Activation",
+  "category": "WARM_UP",
+  "description": "Rotator cuff and antagonists switched on before hard pulling (Hörst, step 6 of his warm-up). In a 2025 study a climbing-specific warm-up increased shoulder external-rotation strength.",
+  "cues": [
+   "Slow and controlled",
+   "Shoulders down and back"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [],
+  "source": "Hörst E. podcast #67 (2021); warm-up study, PMC11877290 (2025)",
+  "minutes": 5,
+  "steps": [
+   "Band external rotations 2 × 12 per arm (or side-lying)",
+   "Scapular pull-ups 2 × 6",
+   "Push-ups × 10"
+  ]
+ },
+ {
+  "id": "warm_hangboard_ladder",
+  "name": "Hangboard Warm-up Ladder (8 min)",
+  "category": "WARM_UP",
+  "description": "Climb Strong's 8-minute hangboard warm-up: from pull-ups and large-edge hangs to short small-edge hangs, one minute at a time. Gets the fingers ready for small holds before climbing.",
+  "cues": [
+   "No hang should feel hard",
+   "Open hand or half crimp",
+   "Use the grips of today's problems"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "FINGERBOARD"
+   ]
+  ],
+  "source": "Bechtel S. Effective Warm-Ups, Climb Strong",
+  "minutes": 8,
+  "steps": [
+   "Minute 1: one pull-up every 10 s",
+   "Minute 2: large edge 20 s",
+   "Minute 3: large edge 20 s + 2 pull-ups",
+   "Minute 4: medium edge 10 s, rest 10 s, medium edge 10 s",
+   "Minute 5: small edge 5 s, rest 20 s, medium edge 10 s",
+   "Minute 6: large edge 20 s + 3 pull-ups",
+   "Minute 7: small edge 5 s on / 5 s off × 4",
+   "Minute 8: small edge 5 s on / 5 s off × 4, elbows at 90°"
+  ]
+ },
+ {
+  "id": "warm_hangboard_light",
+  "name": "Hangboard Warm-up, Light (4 min)",
+  "category": "WARM_UP",
+  "description": "The first four minutes of Climb Strong's hangboard ladder: pull-ups, large and medium edges only. Enough for a moderate climbing session.",
+  "cues": [
+   "Easy hangs only",
+   "Open hand or half crimp"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "FINGERBOARD"
+   ]
+  ],
+  "source": "Bechtel S. Effective Warm-Ups, Climb Strong",
+  "minutes": 4,
+  "steps": [
+   "Minute 1: one pull-up every 10 s",
+   "Minute 2: large edge 20 s",
+   "Minute 3: large edge 20 s + 2 pull-ups",
+   "Minute 4: medium edge 10 s, rest 10 s, medium edge 10 s"
+  ]
+ },
+ {
+  "id": "warm_wall_hangs",
+  "name": "Finger Warm-up on the Wall",
+  "category": "WARM_UP",
+  "description": "No hangboard: warm the fingers on the wall's holds with your feet on, from jugs to small edges.",
+  "cues": [
+   "Feet stay on",
+   "Smaller holds only when the big ones feel easy"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "BOULDER_WALL",
+    "ROPE_WALL"
+   ]
+  ],
+  "source": "Bechtel S. Effective Warm-Ups, Climb Strong; Hörst E. Training for Climbing podcast #67 (2021)",
+  "minutes": 6,
+  "steps": [
+   "Vertical wall, feet on: hang big jugs 10 s, rest 10 s, × 3",
+   "Medium edges 10 s × 3, then small edges 5 s × 3",
+   "A few pull-ups on jugs between rounds"
+  ]
+ },
+ {
+  "id": "climb_easy_ladder",
+  "name": "Easy Climbing",
+  "category": "WARM_UP",
+  "description": "Climb Strong's bouldering ladder, first step: easy problems whose grades add up to your limit grade, climbed slowly. Downclimbing and silent feet turn it into footwork practice (Gripped).",
+  "cues": [
+   "Slow and controlled",
+   "Downclimb",
+   "Silent feet"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "BOULDER_WALL"
+   ]
+  ],
+  "source": "Bechtel S. Effective Warm-Ups, Climb Strong; Hörst E. Training for Climbing podcast #67 (2021); Gripped: 5 footwork drills",
+  "minutes": 11,
+  "steps": [
+   "Easy problems, slow and controlled",
+   "Downclimb every problem",
+   "Silent feet"
+  ]
+ },
+ {
+  "id": "climb_easy_routes",
+  "name": "Easy Routes",
+  "category": "WARM_UP",
+  "description": "Climb Strong's route warm-up: one easy pitch, then a route 4-6 grades below your objective twice in a row – slow and precise the first time, smooth the second – for a slight pump at most.",
+  "cues": [
+   "Slow, then smooth",
+   "Light pump at most"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "ROPE_WALL"
+   ]
+  ],
+  "source": "Bechtel S. Effective Warm-Ups, Climb Strong",
+  "minutes": 12,
+  "steps": [
+   "1 easy route",
+   "Then one route twice in a row",
+   "A light pump at most"
+  ]
+ },
+ {
+  "id": "climb_slab_feet",
+  "name": "Slab & Footwork",
+  "category": "TECHNIQUE",
+  "description": "Easy slabs and vertical problems to keep warming up while working on the feet: precise placements, smearing, weight over the feet (Gripped footwork drills).",
+  "cues": [
+   "Eyes on the foothold",
+   "Heels low, hips over the feet"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "BOULDER_WALL",
+    "ROPE_WALL"
+   ]
+  ],
+  "source": "Gripped: 5 footwork drills to improve your climbing",
+  "minutes": 10,
+  "steps": [
+   "3-4 slabs or vertical problems, easy to moderate",
+   "Look at each foothold for 2 s before placing the foot",
+   "Smear and trust the feet, heels low"
+  ]
+ },
+ {
+  "id": "climb_ramp_up",
+  "name": "Ramp-up Problems",
+  "category": "WARM_UP",
+  "description": "End of Climb Strong's bouldering ladder: three problems back to back, quick and explosive, then two at normal pace – each group adding up to your limit grade. You start the hard work warm, without a pump.",
+  "cues": [
+   "Explosive, then steady",
+   "No pump"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "BOULDER_WALL"
+   ]
+  ],
+  "source": "Bechtel S. Effective Warm-Ups, Climb Strong; Hörst E. Training for Climbing podcast #67 (2021)",
+  "minutes": 13,
+  "steps": [
+   "3 problems back to back, quick and explosive",
+   "Rest 3 min",
+   "2 problems at normal pace on the wall you'll use next"
+  ]
+ },
+ {
+  "id": "climb_ramp_routes",
+  "name": "Ramp-up Routes",
+  "category": "WARM_UP",
+  "description": "Two routes stepping up towards your onsight grade, with full rest, to arrive at the hard routes warm but fresh.",
+  "cues": [
+   "Smooth",
+   "No pump yet"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "ROPE_WALL"
+   ]
+  ],
+  "source": "Bechtel S. Effective Warm-Ups, Climb Strong; Hörst E. Training for Climbing podcast #67 (2021)",
+  "minutes": 15,
+  "steps": [
+   "2 routes stepping up towards your onsight",
+   "Rest 5 min after each"
+  ]
+ },
+ {
+  "id": "climb_skill_block",
+  "name": "Technique Drill",
+  "category": "TECHNIQUE",
+  "description": "Climb Strong: isolate one skill, practise it 10-20 min per session on easy terrain, and keep the same skill for about ten sessions before moving on. The skill comes from your weak points – the things you avoid.",
+  "cues": [
+   "One skill only",
+   "Easy terrain, full attention",
+   "Film a go if you can"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "BOULDER_WALL",
+    "ROPE_WALL"
+   ]
+  ],
+  "source": "Bechtel S. Boulder / Strength / Skill Sessions, Climb Strong; Gripped: 5 footwork drills",
+  "minutes": 20,
+  "steps": []
+ },
+ {
+  "id": "climb_drill_block",
+  "name": "Warm-up Drill",
+  "category": "TECHNIQUE",
+  "description": "Ten minutes on a second weak point while you warm up, on easy terrain.",
+  "cues": [
+   "Easy terrain",
+   "One cue at a time"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "BOULDER_WALL",
+    "ROPE_WALL"
+   ]
+  ],
+  "source": "Bechtel S. Boulder / Strength / Skill Sessions, Climb Strong",
+  "minutes": 10,
+  "steps": []
+ },
+ {
+  "id": "climb_volume_bricks",
+  "name": "Volume Bricks",
+  "category": "CLIMBING",
+  "description": "Climb Strong's brick session: rounds of 6-8 medium boulders alternated with short strength sets, three times. Lots of climbing, and the strength sets break up the fatigue between boulders.",
+  "cues": [
+   "Medium problems, not limit",
+   "Strength sets short and crisp"
+  ],
+  "sets": 3,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "BOULDER_WALL"
+   ]
+  ],
+  "source": "Bechtel S. Boulder / Strength / Skill Sessions, Climb Strong",
+  "minutes": 54,
+  "steps": []
+ },
+ {
+  "id": "climb_route_volume",
+  "name": "Route Mileage",
+  "category": "CLIMBING",
+  "description": "6-8 routes from two grades below your onsight up to it: movement practice and volume on routes.",
+  "cues": [
+   "Smooth clipping",
+   "Rest while your partner climbs"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "ROPE_WALL"
+   ]
+  ],
+  "source": "Petzl: training tips from Charlotte Durif",
+  "minutes": 45,
+  "steps": []
+ },
+ {
+  "id": "climb_flash_volume",
+  "name": "Flash Volume",
+  "category": "CLIMBING",
+  "description": "Hörst's quick-send session: many problems around your flash grade, one or two goes each, short rests. Volume and variety of movement, not limit attempts.",
+  "cues": [
+   "One or two goes each",
+   "Vary angles and holds"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "BOULDER_WALL"
+   ]
+  ],
+  "source": "Hörst E. / Hanes L. Limit bouldering (2025), quick-send sessions",
+  "minutes": 30,
+  "steps": []
+ },
+ {
+  "id": "climb_easy_volume",
+  "name": "Easy Volume",
+  "category": "CLIMBING",
+  "description": "Deload week: problems or routes well below your flash grade. Keep moving well and finish fresh.",
+  "cues": [
+   "Finish fresh",
+   "Quality movement"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "BOULDER_WALL",
+    "ROPE_WALL"
+   ]
+  ],
+  "source": "Pritchard et al. (2015) Strength Cond J 37:72 (deloads)",
+  "minutes": 30,
+  "steps": []
+ },
+ {
+  "id": "climb_route_pyramid",
+  "name": "Route Pyramid",
+  "category": "CLIMBING",
+  "description": "Routes of increasing difficulty up to your onsight level, then 3-4 routes at that level with full rest (Charlotte Durif's gym session).",
+  "cues": [
+   "Full rest before the hardest",
+   "Onsight style: read first"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "ROPE_WALL"
+   ]
+  ],
+  "source": "Petzl: training tips from Charlotte Durif",
+  "minutes": 50,
+  "steps": []
+ },
+ {
+  "id": "climb_board_session",
+  "name": "Board Session",
+  "category": "CLIMBING",
+  "description": "Short, hard problems on a standardised board (Kilter, Moon, Tension) after a full warm-up off the board: 4-5 attempts per problem, 3-5 min between attempts, stop when moves stop improving.",
+  "cues": [
+   "Board grades run hard",
+   "8 moves at most",
+   "Stop when a move gets worse"
+  ],
+  "sets": 4,
+  "reps": 4,
+  "workSec": 20,
+  "repRestSec": 180,
+  "setRestSec": 300,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "TRAINING_BOARD"
+   ]
+  ],
+  "source": "Power Company Climbing, Board Meetings; MoonBoard training guides (Gripped)",
+  "minutes": 0,
+  "steps": []
+ },
+ {
+  "id": "cool_down",
+  "name": "Cool-down",
+  "category": "COOL_DOWN",
+  "description": "5-10 min of very easy movement, then static stretches held 15-30 s. Evidence is practice-based (no trials), but it is cheap and helps the transition out of the session.",
+  "cues": [
+   "Very easy",
+   "Hold each stretch 30 s"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [],
+  "source": "99Boulders: warm-up and cool-down; Petzl: Charlotte Durif",
+  "minutes": 8,
+  "steps": [
+   "5 min very easy climbing or traversing (or walking)",
+   "Forearm flexor stretch 30 s per arm",
+   "Doorway chest stretch 30 s, lat stretch 30 s per side",
+   "Hip flexor stretch 30 s per side"
+  ]
+ },
+ {
+  "id": "rec_easy_cardio",
+  "name": "Easy Cardio",
+  "category": "RECOVERY",
+  "description": "Active recovery at conversational intensity: blood flow without fatigue.",
+  "cues": [
+   "You can hold a conversation"
+  ],
+  "sets": 1,
+  "reps": 1,
+  "workSec": 0,
+  "repRestSec": 0,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [],
+  "source": "Movement Gyms: rest day activities for goal-oriented climbers",
+  "minutes": 12,
+  "steps": [
+   "12 min of bike, brisk walk, rower or easy jog"
+  ]
+ },
+ {
+  "id": "fb_low_intensity",
+  "name": "Low-Intensity Hangs (Abrahangs)",
+  "category": "FINGERBOARD",
+  "description": "Ten minutes of very light hangs. In climbers' training logs, frequent low-intensity hangs improved grip strength as much as max hangs, and the two added up (Gilmore, Klimek, Abrahamsson & Baar 2024 – observational data, two authors made the protocol and the app).",
+  "cues": [
+   "Effort 3/10 – it should feel easy",
+   "Feet on the floor or a pulley to take weight off"
+  ],
+  "sets": 1,
+  "reps": 20,
+  "workSec": 10,
+  "repRestSec": 20,
+  "setRestSec": 0,
+  "loadBasis": "NONE",
+  "requires": [
+   [
+    "FINGERBOARD",
+    "LIFTING_EDGE"
+   ]
+  ],
+  "source": "Gilmore et al. (2024) Sports Med Open, PMC11576708",
+  "minutes": 0,
+  "steps": [
+   "20 hangs of 10 s with 20 s rest",
+   "Feet on the floor or a light load: effort 3/10",
+   "Stop if anything feels tweaky"
+  ]
  }
 ]

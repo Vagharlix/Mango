@@ -69,7 +69,9 @@ fun categoryColor(category: ExerciseCategory): Color = when (category) {
     ExerciseCategory.PUSH -> Pink
     ExerciseCategory.CORE -> Leaf
     ExerciseCategory.BENCHMARK -> Warn
-    ExerciseCategory.MOBILITY_LOWER, ExerciseCategory.MOBILITY_UPPER -> Color(0xFFB4B8C0)
+    ExerciseCategory.MOBILITY_LOWER, ExerciseCategory.MOBILITY_UPPER, ExerciseCategory.COOL_DOWN, ExerciseCategory.RECOVERY -> Color(0xFFB4B8C0)
+    ExerciseCategory.WARM_UP -> Warn
+    ExerciseCategory.TECHNIQUE -> Leaf
 }
 
 @Composable

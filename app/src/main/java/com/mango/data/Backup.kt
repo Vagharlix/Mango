@@ -58,7 +58,7 @@ data class BackupSummary(
 
 object BackupCodec {
     /** 2: per-test benchmark results; dumbbells split from weights. */
-    const val FORMAT = 2
+    const val FORMAT = 3
     const val MIME = "application/json"
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -154,6 +154,8 @@ object BackupCodec {
             } else {
                 p.equipment
             }
-            p.copy(breakfastPicks = p.breakfastPicks.mapNotNull(resolve), equipment = equipment)
+            // Before format 3 there were no climbing settings: a sport-climbing goal means routes.
+            val disciplines = if (b.format < 3 && p.goal == Goal.SPORT_CLIMBING) listOf(Discipline.ROUTES) else p.disciplines
+            p.copy(breakfastPicks = p.breakfastPicks.mapNotNull(resolve), equipment = equipment, disciplines = disciplines)
         }
 }

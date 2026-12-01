@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -26,6 +27,7 @@ import com.mango.data.MangoBackup
 import com.mango.data.ProgramMode
 import com.mango.data.Sex
 import com.mango.data.UserProfile
+import com.mango.data.WeakPoint
 import com.mango.data.WholeChickenMode
 import com.mango.domain.WholeChicken
 import kotlinx.coroutines.flow.first
@@ -54,9 +56,9 @@ class ReadmeScreenshots {
     private val out = File("build/readme-screenshots").apply { mkdirs() }
     private val app get() = ApplicationProvider.getApplicationContext<MangoApp>()
 
-    /** 8 weeks into an evergreen program (deload week, test days ahead), two rounds of tests, whole chicken on. */
+    /** Week 7 of an evergreen program (a max-strength day today, test days next week), two rounds of tests, whole chicken on. */
     private fun demo(today: Long): MangoBackup {
-        val start = today - 50
+        val start = today - 42
         fun results(vararg r: Pair<String, Double>) = r.toMap()
         return MangoBackup(
             profile = UserProfile(
@@ -65,6 +67,8 @@ class ReadmeScreenshots {
                 goal = Goal.BOULDERING, programMode = ProgramMode.EVERGREEN, programStartEpochDay = start,
                 equipment = Equipment.DEFAULT, wholeChicken = WholeChickenMode.ALWAYS, chickenKg = 1.6,
                 kitchen = listOf(KitchenTool.PRESSURE_COOKER, KitchenTool.AIR_FRYER),
+                climbingDays = 4, boulderMax = "7A", boulderFlash = "6B+",
+                weakPoints = listOf(WeakPoint.SLAB, WeakPoint.DYNAMIC), weakPointsCheckedOn = today - 10,
             ),
             benchmarks = listOf(
                 Benchmark(epochDay = start - 3, bodyWeightKg = 70.5, results = results(
@@ -130,11 +134,30 @@ class ReadmeScreenshots {
         waitForText("Your maxes")
         shot("train")
 
-        // A test day of this deload week.
-        compose.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Test Day – Upper Body"))
-        compose.onNodeWithText("Test Day – Upper Body").performClick()
+        // Today's climbing session, block by block.
+        compose.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Start session"))
+        compose.onNodeWithText("Start session").performClick()
+        waitForText("Start guided session")
+        compose.mainClock.advanceTimeBy(2_000)
+        shot("session")
+        back()
+
+        // A test day of next week's deload, from the plan.
+        compose.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Full plan", substring = true))
+        compose.onNodeWithText("Full plan", substring = true).performClick()
+        waitForText("Your plan")
+        // Let the navigation transition end so the plan is the only scrolling list.
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        // The current block is open with its weeks inside one card: scroll the rows themselves into view.
+        compose.onNodeWithText("Week 8").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Test Day – Upper Body").performScrollTo().performClick()
         waitForText("Enter test results")
+        // Past the warm-up: the tests themselves.
+        compose.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Max Push-ups Test"))
         shot("test-day")
+        back()
         back()
 
         // Grocery: the menu, then the shopping list with the whole bird.
@@ -157,9 +180,9 @@ class ReadmeScreenshots {
         waitForText("Kitchen prep today")
         shot("meals")
 
-        // The pieces in the pantry: fridge for today and tomorrow, the rest frozen.
+        // The pieces in the pantry: fridge for the next days, frozen when the menu uses them later (depends on the date).
         tab("Pantry")
-        waitForText("Frozen")
+        waitForText("breast")
         shot("pantry")
         tab("Meals")
 

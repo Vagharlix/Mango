@@ -38,7 +38,7 @@
 
 1. Download **Mango-vX.Y.Z.apk** from the [latest release](https://github.com/Vagharlix/Mango/releases/latest).
 2. Open it on your phone (Android 8.0 or newer). Allow installing unknown apps if your phone asks.
-3. Create your profile: age, height, weight, goal. The program and the week's menu are ready right away.
+3. Create your profile: age, height, weight. The program and the week's menu are ready right away.
 
 To update, install the new version over the old one: your data stays.
 
@@ -47,14 +47,18 @@ To update, install the new version over the old one: your data stays.
 ### Training that follows your real strength
 
 <p align="center">
-  <img src="docs/assets/test-day.png" width="320" alt="A test day: tuck front lever hold, max pull-ups, dips and overhead press rep-max, max push-ups, with the Enter test results button">
+  <img src="docs/assets/session.png" width="250" alt="A max strength climbing session of 2 h 16 in 10 blocks: general warm-up, shoulder activation, hangboard ladder, easy climbing with the grades to climb">
+  <img src="docs/assets/test-day.png" width="250" alt="A test day: tuck front lever hold, max pull-ups, dips and overhead press rep-max, max push-ups, then a cool-down, with the Enter test results button">
 </p>
 
 - **Periodized program**: Base, Max Strength, Power or Endurance, then Taper, in fixed-length programs or an endless 16-week cycle. Every 4th week is a deload.
+- **Real climbing sessions**: choose 2 to 5 climbing days a week. Each session lasts 1 h 30 to 2 h 30 and is detailed block by block: warm-up, hangboard ladder, easy problems, slab, ramp-up, then limit bouldering, board, projects, 4×4 or routes, and a cool-down. Hard days are never back to back; the other days get shorter strength, recovery or mobility sessions.
+- **Your grades, French scales**: from your boulder (Font) and route grades, every block says what to climb ("4 easy problems: 5+, 5, 5+, 5", "3 problems at 7A+ to 7B+").
+- **Your weak points**: pick the techniques to work on (slab, heel hooks, dynamic moves…). Technique blocks and warm-up drills are built around them, and Mango asks again every few weeks.
 - **Test days built in**: the end of every deload week measures your max hang, weighted pull-up, pull-ups, dips, overhead press, push-ups and front lever. The first week calibrates anything you have never tested.
 - **Loads that adapt**: from the day after a test, hangboard and pull-up loads are a % of your 1RM, push-ups and pull-ups a share of your max reps, front lever holds a share of your best hold.
 - **Antagonists every week**: presses, dips, push-ups, wrist and finger extensors, shoulder health work.
-- **Your equipment**: tick what you have (hangboard, wall, rings, weights, dumbbells…). Anything missing is replaced by the closest alternative.
+- **Your gym**: tick what it has (bouldering wall, routes, board, hangboard, campus, weights…). Anything missing is replaced by the closest alternative.
 - **Guided timer**: a whole session runs hands-free, with beeps and vibrations, even with the screen off.
 
 ### Meals that match your training
@@ -90,8 +94,8 @@ Your data stays yours: **Options → Backup & restore** saves it to a file you c
 
 ## Your first week
 
-1. **Profile**: enter your body data and goal (bouldering, sport climbing or general strength).
-2. **Equipment**: tap the dumbbell button on the Train tab and tick what you can use.
+1. **Profile**: enter your body data.
+2. **Climbing**: in Options → Training, choose how many climbing sessions a week, bouldering and/or routes, your grades and your gym's equipment. Then pick your weak points from the Train tab.
 3. **Calibration**: the first week starts with test sessions. Enter your results and every load adapts from the next day.
 4. **Grocery day**: review the menu in the Grocery tab, swap what you don't fancy, then tick items as you shop. They go straight into the pantry.
 5. **Every day**: tap *Cooked* or *Skip / Dining out* on each meal, and *Start session* on the Train tab.

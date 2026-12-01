@@ -121,13 +121,18 @@ class EnginesTest {
         }
         assertEquals(Phase.BASE, weeks[0].phase)
         assertEquals(Phase.PEAK, weeks[11].phase)
-        // Deload: -40 % sets on loaded work, intensity held at week-3 level.
+        // Max strength: 3-4 max hangs (Lattice) before the limit problems.
         val maxHangsW3 = weeks[6].days[0].items.first { it.exercise.id == "fb_max_hangs_10s" }
-        val maxHangsW4 = weeks[7].days[0].items.first { it.exercise.id == "fb_max_hangs_10s" }
-        assertEquals(5, maxHangsW3.sets)
-        assertEquals(3, maxHangsW4.sets)
-        assertEquals(maxHangsW3.intensity!!, maxHangsW4.intensity!!, 1e-9)
+        assertEquals(4, maxHangsW3.sets)
         assertTrue(maxHangsW3.intensity!! in 0.80..0.90)
+        // Deload: easy climbing only – no max hangs, limit problems or board – and -40 % sets on strength work.
+        val deload = weeks[7]
+        assertTrue(deload.days.flatMap { it.items }.none { it.exercise.id in setOf("fb_max_hangs_10s", "climb_limit_bouldering", "climb_board_session") })
+        assertTrue(deload.days.filter { it.kind == SessionKind.EASY }.size == p.climbingDays - 1) // one climbing day became a test day
+        val ohp = { w: Int -> weeks[w].days[1].items.first { it.exercise.id == "push_ohp" } }
+        assertEquals(4, ohp(6).sets)
+        assertEquals(2, ohp(7).sets)
+        assertEquals(ohp(6).intensity!!, ohp(7).intensity!!, 1e-9)
     }
 
     @Test fun repeatersMatchProtocol() {
@@ -152,8 +157,8 @@ class EnginesTest {
         assertTrue(weeks[0].days[0].isBenchmark)
         // Week 2: 65 % of (70 + 20) - 70 = -11.5 kg (profile estimate)
         assertTrue(load(1), load(1).startsWith("BW − 11.5"))
-        // Deload week 4 of block 1 still uses the old baseline: 67.5 % of 90 - 70 = -9.25 -> -9
-        assertTrue(load(3), load(3).startsWith("BW − 9 "))
+        // Week 3 of block 1 still uses the old baseline: 67.5 % of 90 - 70 = -9.25 -> -9
+        assertTrue(load(2), load(2).startsWith("BW − 9 "))
         // Block 2 (Max Strength, max hangs at 82.5 %) uses the new 30 kg benchmark: 0.825 * 100 - 70 = 12.5
         assertTrue(load(4), load(4).startsWith("BW + 12.5"))
     }
@@ -176,7 +181,7 @@ class EnginesTest {
         val hang = day.items.first { it.exercise.id == "fb_max_hangs_10s" }
         assertEquals("HANG", Periodization.intervals(hang)[1].label)
         assertEquals("+6.5 kg", hang.load) // 85 % of (70 + 20) - 70
-        assertTrue(Periodization.estimateMinutes(day.items) in 30..120)
+        assertTrue(Periodization.estimateMinutes(day.items) in 90..150)
     }
 
     // ---------- Equipment ----------
@@ -198,10 +203,13 @@ class EnginesTest {
         val sub = maxStrengthDay1.first { it.substitutedFor == "Max Hangs 10 s (20 mm)" }
         assertEquals("climb_limit_bouldering", sub.exercise.id)
 
+        // The hangboard warm-up moves to the wall's holds.
+        assertEquals("warm_wall_hangs", maxStrengthDay1.first { it.substitutedFor == "Hangboard Warm-up Ladder (8 min)" }.exercise.id)
+
         val withEdge = weeksWith(noBoard + Equipment.LIFTING_EDGE)[5].days[0].items
-        assertEquals("fb_edge_lift_max", withEdge.first { it.substitutedFor != null }.exercise.id)
+        assertEquals("fb_edge_lift_max", withEdge.first { it.substitutedFor == "Max Hangs 10 s (20 mm)" }.exercise.id)
         // No hangboard -> the max-hang test is dropped from benchmark day, the pull-up test remains.
-        assertEquals(listOf("bench_pullup_1rm"), weeksWith(noBoard)[3].days[6].items.map { it.exercise.id })
+        assertEquals(listOf("bench_pullup_1rm"), weeksWith(noBoard)[3].days[6].items.filter { it.section == Section.TEST }.map { it.exercise.id })
     }
 
     @Test fun bodyweightOnlyStillProducesAFullPlan() {
@@ -224,9 +232,14 @@ class EnginesTest {
     }
 
     @Test fun dayTitlesReflectActualContent() {
-        assertEquals("Fingers + Pull + Core", weeksWith(Equipment.DEFAULT)[1].days[0].title)
-        assertEquals("Mobility & Flexibility", weeksWith(Equipment.DEFAULT)[0].days[2].title)
-        assertTrue(weeksWith(Equipment.DEFAULT - Equipment.BOULDER_WALL - Equipment.ROPE_WALL)[0].days.none { it.title.contains("Climbing") })
+        assertEquals("Max strength · limit bouldering", weeksWith(Equipment.DEFAULT)[1].days[0].title)
+        assertEquals("Technique & volume", weeksWith(Equipment.DEFAULT)[1].days[2].title)
+        assertEquals("Flexibility & mobility", weeksWith(Equipment.DEFAULT)[0].days[5].title)
+        assertEquals("Power · board", weeksWith(Equipment.DEFAULT)[5].days[4].title)
+        assertEquals("Power · steep bouldering", weeksWith(Equipment.DEFAULT - Equipment.TRAINING_BOARD)[5].days[4].title)
+        val noWall = weeksWith(Equipment.DEFAULT - Equipment.BOULDER_WALL - Equipment.ROPE_WALL)
+        assertTrue(noWall.flatMap { it.days }.none { d -> d.items.any { it.exercise.id.startsWith("climb_") } })
+        assertTrue(noWall.flatMap { it.days }.none { it.title.contains("bouldering") || it.title.contains("Technique") })
     }
 
     // ---------- Meal planning ----------

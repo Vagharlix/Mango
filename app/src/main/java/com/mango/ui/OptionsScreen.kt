@@ -59,12 +59,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.mango.data.ActivityLevel
 import com.mango.data.Equipment
-import com.mango.data.Goal
+import com.mango.data.Discipline
 import com.mango.data.ProgramMode
 import com.mango.data.Repository
 import com.mango.data.Sex
 import com.mango.data.UserProfile
+import com.mango.data.WeakPoint
 import com.mango.domain.DislikeSuggestions
+import com.mango.domain.Grades
+import com.mango.domain.Sessions
 import com.mango.domain.NutritionEngine
 import com.mango.domain.Periodization
 import com.mango.domain.Phase
@@ -201,8 +204,9 @@ fun OptionsScreen(
         if (p != null) {
             item {
                 OptionsSection("Training") {
-                    OptionRow("Training plan", (if (p.programMode == ProgramMode.EVERGREEN) "Evergreen 16-week cycle" else "${p.programWeeks}-week program") + " · ${p.goal.label}", MangoOrange, first = true, onClick = onOpenTraining)
-                    OptionRow("Equipment", "${p.equipment.size} items · change any time", MangoOrange, onClick = onOpenTraining)
+                    OptionRow("Climbing", climbingSummary(p), MangoOrange, first = true, onClick = onOpenTraining)
+                    OptionRow("Training plan", if (p.programMode == ProgramMode.EVERGREEN) "Evergreen 16-week cycle" else "${p.programWeeks}-week program", MangoOrange, onClick = onOpenTraining)
+                    OptionRow("Gym equipment", "${p.equipment.size} items · change any time", MangoOrange, onClick = onOpenTraining)
                     OptionRow("Strength baseline", "20 mm edge ${signedKg(p.fingerMaxAddedKg)} · pull-up ${signedKg(p.pullUpMaxAddedKg)}", MangoOrange, onClick = onOpenTraining)
                 }
             }
@@ -240,7 +244,7 @@ fun OptionsScreen(
                         if (backup.error != null) Danger else Sky,
                         onClick = onOpenBackup,
                     )
-                    OptionRow("About & sources", "Science references · version 1.0", Sky, onClick = onOpenAbout)
+                    OptionRow("About & sources", "Science references · version 1.1", Sky, onClick = onOpenAbout)
                 }
             }
         }
@@ -410,9 +414,72 @@ fun TrainingSettingsScreen(onBack: () -> Unit) {
     val vm = mangoViewModel { ProfileViewModel(it) }
     val p by vm.draft.collectAsStateWithLifecycle()
     SettingsPage(title = "Training", vm = vm, onBack = onBack, onSave = { vm.save(onBack) }) {
-        SectionLabel("Goal")
+        SectionLabel("Climbing sessions per week")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Goal.entries.forEach { g -> FilterChip(selected = p.goal == g, onClick = { vm.update { it.copy(goal = g) } }, label = { Text(g.label) }) }
+            (Sessions.MIN_DAYS..Sessions.MAX_DAYS).forEach { n ->
+                FilterChip(selected = p.climbingDays == n, onClick = { vm.update { it.copy(climbingDays = n) } }, label = { Text("$n") })
+            }
+        }
+        Text(
+            "Climbing sessions last 1 h 30 – 2 h 30, hard ones never on back-to-back days. The other days get strength, " +
+                "recovery or mobility sessions of up to an hour, with one full rest day.",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        SectionLabel("I climb", Modifier.padding(top = 4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Discipline.entries.forEach { d ->
+                FilterChip(
+                    selected = d in p.disciplines,
+                    onClick = {
+                        vm.update {
+                            val next = if (d in it.disciplines) it.disciplines - d else it.disciplines + d
+                            if (next.isEmpty()) it else it.copy(disciplines = Discipline.entries.filter { e -> e in next })
+                        }
+                    },
+                    label = { Text(d.label) },
+                )
+            }
+        }
+        if (p.disciplines.size == 2) {
+            Text("Strength and power on boulders, technique and endurance on routes.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        SectionLabel("Your grades", Modifier.padding(top = 4.dp))
+        // Boulder grades always count: strength days use limit bouldering, for route climbers too (Hörst).
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
+                Dropdown("Boulder max", p.boulderMax, Grades.FONT.map { it to it }) { g -> vm.update { it.copy(boulderMax = g) } }
+            }
+            Box(Modifier.weight(1f)) {
+                Dropdown("Boulder flash", p.boulderFlash, Grades.FONT.map { it to it }) { g -> vm.update { it.copy(boulderFlash = g) } }
+            }
+        }
+        if (Discipline.ROUTES in p.disciplines) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
+                    Dropdown("Route redpoint", p.routeMax, Grades.FRENCH.map { it to it }) { g -> vm.update { it.copy(routeMax = g) } }
+                }
+                Box(Modifier.weight(1f)) {
+                    Dropdown("Route onsight", p.routeOnsight, Grades.FRENCH.map { it to it }) { g -> vm.update { it.copy(routeOnsight = g) } }
+                }
+            }
+        }
+        Text(
+            "French scales. Hardest climbed in the last few months and hardest done first go: every session's grades " +
+                "follow from these (warm-up ladder, limit problems, 4×4, routes…).",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        SectionLabel("Weak points", Modifier.padding(top = 4.dp))
+        WeakPointPicker(p.weakPoints, routes = Discipline.ROUTES in p.disciplines) { list ->
+            vm.update { it.copy(weakPoints = list, weakPointsCheckedOn = java.time.LocalDate.now().toEpochDay()) }
+        }
+        Text("Ask me again every", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(4, 6, 8, 12).forEach { n ->
+                FilterChip(selected = p.weakPointsEveryWeeks == n, onClick = { vm.update { it.copy(weakPointsEveryWeeks = n) } }, label = { Text("$n weeks") })
+            }
         }
 
         SectionLabel("Program", Modifier.padding(top = 4.dp))
@@ -432,7 +499,7 @@ fun TrainingSettingsScreen(onBack: () -> Unit) {
         TextButton(onClick = vm::restartProgram) { Text("Restart program from today") }
 
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-            SectionLabel("Equipment", Modifier.weight(1f))
+            SectionLabel("Equipment at your gym", Modifier.weight(1f))
             Text("Saved instantly", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         EquipmentPicker(p.equipment, vm::toggleEquipment)
@@ -543,6 +610,42 @@ fun AboutScreen(onBack: () -> Unit) {
 }
 
 // ============================ Shared pickers ============================
+
+fun climbingSummary(p: UserProfile): String = buildList {
+    add("${p.climbingDays} sessions / week")
+    add(p.disciplines.joinToString(" & ") { it.label.lowercase() })
+    if (Discipline.BOULDER in p.disciplines) add(p.boulderMax)
+    if (Discipline.ROUTES in p.disciplines) add(p.routeMax)
+}.joinToString(" · ")
+
+/**
+ * Weak points in order of priority: tap to add at the end of the list, tap again to remove. The first one is the main
+ * focus of the technique sessions until the next check-in, the others rotate through the warm-up drills.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WeakPointPicker(selected: List<WeakPoint>, routes: Boolean, onChange: (List<WeakPoint>) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            WeakPoint.entries.filter { routes || !it.routes || it in selected }.forEach { w ->
+                val rank = selected.indexOf(w)
+                FilterChip(
+                    selected = rank >= 0,
+                    onClick = { onChange(if (rank >= 0) selected - w else selected + w) },
+                    label = { Text(if (rank >= 0) "${rank + 1} · ${w.label}" else w.label) },
+                )
+            }
+        }
+        Text(
+            when (selected.size) {
+                0 -> "Tap in order of priority. Until you pick some, technique blocks rotate through footwork, body positioning, slab and dynamic moves."
+                1 -> "Main focus: ${selected[0].label}. Keep a skill for about ten sessions before moving on (Climb Strong)."
+                else -> "Main focus: ${selected[0].label} in every technique block; ${selected.drop(1).joinToString(", ") { it.label }} in the warm-up drills, one per week."
+            },
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

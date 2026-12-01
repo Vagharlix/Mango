@@ -88,6 +88,21 @@ class BackupTest {
     }
 
     @Test
+    fun climbingSettingsSurviveABackup() {
+        val climbing = profile.copy(
+            climbingDays = 4, disciplines = listOf(Discipline.BOULDER, Discipline.ROUTES), boulderMax = "7A", routeOnsight = "6c",
+            weakPoints = listOf(WeakPoint.SLAB, WeakPoint.DYNAMIC), weakPointsCheckedOn = 20_400, weakPointsEveryWeeks = 6,
+        )
+        val p = BackupCodec.restoredProfile(BackupCodec.decode(BackupCodec.encode(sample().copy(profile = climbing)))) { it }!!
+        assertEquals(climbing.copy(breakfastPicks = p.breakfastPicks), p)
+        // Older backups get the defaults; a sport-climbing goal becomes routes.
+        val legacy = BackupCodec.restoredProfile(BackupCodec.decode("""{"app":"Mango","format":2,"profile":{"goal":"SPORT_CLIMBING"}}""")) { it }!!
+        assertEquals(3, legacy.climbingDays)
+        assertEquals(listOf(Discipline.ROUTES), legacy.disciplines)
+        assertEquals(emptyList<WeakPoint>(), legacy.weakPoints)
+    }
+
+    @Test
     fun rejectsFilesThatAreNotBackups() {
         for (text in listOf("hello", "{\"app\":\"Other\"}", "{\"app\":\"Mango\",\"format\":99}")) {
             val error = runCatching { BackupCodec.decode(text) }.exceptionOrNull()

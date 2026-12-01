@@ -4,7 +4,6 @@ import com.mango.data.Benchmark
 import com.mango.data.Equipment
 import com.mango.data.Exercise
 import com.mango.data.ExerciseCategory
-import com.mango.data.Goal
 import com.mango.data.LoadBasis
 import com.mango.data.ProgramMode
 import com.mango.data.UserProfile
@@ -35,23 +34,41 @@ data class Prescription(
     val substitutedFor: String? = null,
     /** Compact load for tags and tiles: "+6.5 kg", "−5 kg", "BW", "RPE 7-8" or "". */
     val load: String = "",
+    /** Planned length of an untimed block (easy climbing, technique…); 0 = timed by sets and rests. */
+    val minutes: Int = 0,
+    /** Steps written for this athlete (grades, weak points). */
+    val steps: List<String> = emptyList(),
+    val section: Section = Section.MAIN,
 ) {
-    val isTimed: Boolean get() = workSec > 0 || setRestSec > 0
+    /** A block climbed or done freely for a set time, with a countdown instead of sets. */
+    val isBlock: Boolean get() = minutes > 0 && workSec == 0 && setRestSec == 0
+
+    val isTimed: Boolean get() = workSec > 0 || setRestSec > 0 || minutes > 0
 
     val isTest: Boolean get() = exercise.category == ExerciseCategory.BENCHMARK
 
     val summary: String
         get() = buildString {
+            if (isBlock || exercise.id in Periodization.CUSTOM_TIMERS) {
+                append(if (exercise.id in Periodization.CUSTOM_TIMERS) Periodization.customSummary(this@Prescription) else "≈ ${formatMinutes(minutes)}")
+                return@buildString
+            }
             append(
                 when {
                     isTest && sets == 1 -> "1 all-out set"
                     isTest && exercise.id == MaxTest.FRONT_LEVER.testId -> "Best of $sets attempts"
                     isTest -> "Up to $sets attempts"
+                    exercise.id in Periodization.ATTEMPTS -> "$sets problems × $reps attempts"
+                    exercise.id == "climb_4x4" -> "$sets problems × $reps laps"
                     workSec > 0 && reps > 1 -> "$sets × $reps × ${formatDuration(workSec)}"
                     workSec > 0 -> "$sets × ${formatDuration(workSec)}"
                     else -> "$sets × $reps reps"
                 },
             )
+            if (repRestSec > 0 && exercise.id in Periodization.ATTEMPTS) {
+                append(" · rest ${formatDuration(repRestSec)} / ${formatDuration(setRestSec)}")
+                return@buildString
+            }
             if (repRestSec > 0) append(" (${formatDuration(repRestSec)} off)")
             if (setRestSec > 0) append(" · rest ${formatDuration(setRestSec)}")
         }
@@ -64,7 +81,10 @@ data class TrainingDay(
     val items: List<Prescription>,
     val isBenchmark: Boolean = false,
     val isRest: Boolean = false,
-)
+    val kind: SessionKind? = null,
+) {
+    val isClimbing: Boolean get() = kind?.climbing == true || kind == SessionKind.TEST && items.any { it.exercise.id.startsWith("climb_") }
+}
 
 data class TrainingWeek(
     val index: Int,
@@ -106,6 +126,9 @@ data class TimerInterval(
 fun formatDuration(sec: Int): String =
     if (sec < 60) "${sec}s" else "%d:%02d".format(sec / 60, sec % 60)
 
+/** "45 min", "1 h 30". */
+fun formatMinutes(min: Int): String = if (min < 60) "$min min" else "${min / 60} h %02d".format(min % 60)
+
 /**
  * Deterministic block periodization.
  *  - Fixed mode: phase lengths from 35/35/20/10 % ratios (largest-remainder rounding, ≥ 1 week each).
@@ -120,9 +143,9 @@ fun formatDuration(sec: Int): String =
 object Periodization {
     const val BLOCK_WEEKS = 4
     const val EVERGREEN_WEEKS = 16
-    private const val DELOAD_VOLUME = 0.6
-    private const val TAPER_VOLUME = 0.5
-    private const val WEEKLY_INTENSITY_STEP = 0.025
+    const val DELOAD_VOLUME = 0.6
+    const val TAPER_VOLUME = 0.5
+    const val WEEKLY_INTENSITY_STEP = 0.025
 
     val PHASE_RATIOS: List<Pair<Phase, Double>> = listOf(
         Phase.BASE to 0.35,
@@ -215,9 +238,11 @@ object Periodization {
             phase = phase,
             isDeload = isDeload(w),
             startEpochDay = start,
-            days = buildDays(
-                phase, profile.goal, weekInBlock, start, { day -> MaxTests.baselineOn(profile, benchmarks, day) },
-                exercises, profile.equipment.toSet(), calibrate,
+            days = Sessions.days(
+                Sessions.Week(
+                    profile, phase, w, weekInBlock, start, { day -> MaxTests.baselineOn(profile, benchmarks, day) },
+                    exercises, profile.equipment.toSet(), calibrate,
+                ),
             ),
         )
     }
@@ -298,30 +323,103 @@ object Periodization {
         ex.id.startsWith("fb_edge") -> "LIFT"
         ex.category == ExerciseCategory.FINGERBOARD || ex.id == "bench_max_hang_5s" -> "HANG"
         ex.category == ExerciseCategory.CLIMBING -> "CLIMB"
+        ex.category == ExerciseCategory.WARM_UP -> "WARM UP"
+        ex.category == ExerciseCategory.TECHNIQUE -> "DRILL"
+        ex.category == ExerciseCategory.COOL_DOWN -> "COOL DOWN"
+        ex.category == ExerciseCategory.RECOVERY -> "EASY"
         ex.category == ExerciseCategory.CORE || ex.category.isMobility -> if (ex.workSec > 0) "HOLD" else "WORK"
         else -> "WORK"
     }
 
+    /** Climbing blocks timed as attempts on a few problems: 3 min between attempts, 5 min between problems. */
+    val ATTEMPTS = setOf("climb_limit_bouldering", "climb_board_session")
+
+    /** Blocks with their own timer: the hangboard warm-up ladders and the brick rounds. */
+    val CUSTOM_TIMERS = setOf("warm_hangboard_ladder", "warm_hangboard_light", "climb_volume_bricks")
+
+    fun customSummary(p: Prescription): String = when (p.exercise.id) {
+        "climb_volume_bricks" -> "${p.sets} rounds · climb 13 min + strength 5 min"
+        "warm_hangboard_light" -> "4-minute ladder, minute by minute"
+        else -> "8-minute ladder, minute by minute"
+    }
+
     fun intervals(p: Prescription): List<TimerInterval> {
         val ex = p.exercise
-        val cues = ex.cues.take(3)
+        val cues = (p.steps.ifEmpty { ex.cues }).take(5)
         fun iv(label: String, detail: String, sec: Int, work: Boolean, set: Int) =
             TimerInterval(label, detail, sec, work, ex.name, set, p.sets, cues)
-        val work = workLabel(ex)
         val out = mutableListOf(iv("GET READY", ex.name, 10, false, 1))
+        when {
+            ex.id == "warm_hangboard_ladder" || ex.id == "warm_hangboard_light" -> {
+                ladder(full = ex.id == "warm_hangboard_ladder").forEachIndexed { i, (label, detail, sec) ->
+                    out += iv(label, detail, sec, label != "REST", i + 1)
+                }
+                return out
+            }
+            ex.id == "climb_volume_bricks" -> {
+                for (r in 1..p.sets) {
+                    val step = p.steps.getOrNull(r - 1)
+                    out += iv("CLIMB", "Round $r/${p.sets} · " + (step?.substringAfter(": ")?.substringBefore(", then") ?: "6-8 problems"), 13 * 60, true, r)
+                    out += iv("STRENGTH", "Round $r/${p.sets} · " + (step?.substringAfter("then ", "strength set") ?: "strength set"), 5 * 60, true, r)
+                }
+                return out
+            }
+            p.isBlock -> {
+                out += iv(workLabel(ex), ex.name, p.minutes * 60, true, 1)
+                return out
+            }
+        }
+        val work = workLabel(ex)
         for (s in 1..p.sets) {
             if (p.workSec > 0) {
                 for (r in 1..p.reps) {
-                    val rep = if (p.reps > 1) " · rep $r/${p.reps}" else ""
-                    out += iv(work, "Set $s/${p.sets}$rep", p.workSec, true, s)
-                    if (r < p.reps && p.repRestSec > 0) out += iv("REST", "Next: rep ${r + 1}", p.repRestSec, false, s)
+                    val rep = when {
+                        ex.id in ATTEMPTS -> "Problem $s/${p.sets} · attempt $r/${p.reps}"
+                        ex.id == "climb_4x4" -> "Problem $s/${p.sets} · lap $r/${p.reps}"
+                        p.reps > 1 -> "Set $s/${p.sets} · rep $r/${p.reps}"
+                        else -> "Set $s/${p.sets}"
+                    }
+                    out += iv(work, rep, p.workSec, true, s)
+                    if (r < p.reps && p.repRestSec > 0) out += iv("REST", if (ex.id in ATTEMPTS) "Next: attempt ${r + 1}" else "Next: rep ${r + 1}", p.repRestSec, false, s)
                 }
             } else {
                 out += iv(work, "Set $s/${p.sets} · ${p.reps} reps", max(20, p.reps * 4), true, s)
             }
-            if (s < p.sets && p.setRestSec > 0) out += iv("REST", "Next: set ${s + 1}", p.setRestSec, false, s + 1)
+            if (s < p.sets && p.setRestSec > 0) {
+                out += iv("REST", if (ex.id in ATTEMPTS || ex.id == "climb_4x4") "Next: problem ${s + 1}" else "Next: set ${s + 1}", p.setRestSec, false, s + 1)
+            }
         }
         return out
+    }
+
+    /** Climb Strong's hangboard warm-up, minute by minute (the light version stops after minute 4). */
+    private fun ladder(full: Boolean): List<Triple<String, String, Int>> = buildList {
+        for (i in 1..6) add(Triple("PULL-UP", "Minute 1 · 1 pull-up every 10 s ($i/6)", 10))
+        add(Triple("HANG", "Minute 2 · large edge 20 s", 20))
+        add(Triple("REST", "Minute 2", 40))
+        add(Triple("HANG", "Minute 3 · large edge 20 s", 20))
+        add(Triple("PULL-UP", "Minute 3 · 2 pull-ups", 10))
+        add(Triple("REST", "Minute 3", 30))
+        add(Triple("HANG", "Minute 4 · medium edge 10 s", 10))
+        add(Triple("REST", "Minute 4", 10))
+        add(Triple("HANG", "Minute 4 · medium edge 10 s", 10))
+        if (!full) return@buildList
+        add(Triple("REST", "Minute 4", 30))
+        add(Triple("HANG", "Minute 5 · small edge 5 s", 5))
+        add(Triple("REST", "Minute 5", 20))
+        add(Triple("HANG", "Minute 5 · medium edge 10 s", 10))
+        add(Triple("REST", "Minute 5", 25))
+        add(Triple("HANG", "Minute 6 · large edge 20 s", 20))
+        add(Triple("PULL-UP", "Minute 6 · 3 pull-ups", 15))
+        add(Triple("REST", "Minute 6", 25))
+        for (i in 1..4) {
+            add(Triple("HANG", "Minute 7 · small edge 5 s ($i/4)", 5))
+            add(Triple("REST", "Minute 7", if (i < 4) 5 else 25))
+        }
+        for (i in 1..4) {
+            add(Triple("HANG", "Minute 8 · small edge 5 s, elbows at 90° ($i/4)", 5))
+            if (i < 4) add(Triple("REST", "Minute 8", 5))
+        }
     }
 
     /** A whole session back to back: one countdown, then a 60 s set-up break before each next exercise. */
@@ -344,7 +442,18 @@ object Periodization {
         "fb_repeaters_73" to listOf("fb_edge_lift_repeaters", "climb_arc"),
         "fb_density_hangs" to listOf("fb_edge_lift_repeaters", "climb_arc"),
         "climb_arc" to listOf("fb_repeaters_73", "fb_edge_lift_repeaters"),
-        "climb_limit_bouldering" to listOf("fb_max_hangs_10s", "fb_edge_lift_max"),
+        "climb_limit_bouldering" to listOf("climb_board_session", "climb_projecting", "fb_max_hangs_10s", "fb_edge_lift_max"),
+        "climb_board_session" to listOf("climb_limit_bouldering", "climb_projecting"),
+        "climb_route_pyramid" to listOf("climb_projecting", "climb_volume_bricks"),
+        "climb_volume_bricks" to listOf("climb_route_volume"),
+        "climb_route_volume" to listOf("climb_volume_bricks"),
+        "climb_flash_volume" to listOf("climb_route_volume"),
+        "climb_easy_ladder" to listOf("climb_easy_routes"),
+        "climb_easy_routes" to listOf("climb_easy_ladder"),
+        "climb_ramp_up" to listOf("climb_ramp_routes"),
+        "climb_ramp_routes" to listOf("climb_ramp_up"),
+        "warm_hangboard_ladder" to listOf("warm_wall_hangs"),
+        "warm_hangboard_light" to listOf("warm_wall_hangs"),
         "climb_4x4" to listOf("climb_route_intervals", "fb_repeaters_73", "fb_edge_lift_repeaters"),
         "climb_route_intervals" to listOf("climb_4x4", "climb_arc", "fb_repeaters_73", "fb_edge_lift_repeaters"),
         "climb_campus_ladders" to listOf("climb_limit_bouldering", "pull_explosive", "pull_inverted_rows"),
@@ -390,111 +499,22 @@ object Periodization {
     private val ExerciseCategory.isMobility
         get() = this == ExerciseCategory.MOBILITY_LOWER || this == ExerciseCategory.MOBILITY_UPPER
 
-    private class PhasePlan(
-        val hang: String, val hang2: String, val pull: String, val climbA: String, val climbB: String,
-        val coreA: String, val coreB: String, val pushA: String, val pushB: String,
-    )
-
-    private fun phasePlan(phase: Phase, goal: Goal): PhasePlan = when (phase) {
-        Phase.BASE -> PhasePlan(
-            "fb_repeaters_73", "fb_density_hangs", "pull_weighted_volume", "climb_arc",
-            if (goal == Goal.SPORT_CLIMBING) "climb_route_intervals" else "climb_limit_bouldering",
-            "core_front_lever_tuck", "core_hanging_leg_raise", "push_deficit_pushups", "push_dips",
-        )
-        Phase.MAX_STRENGTH -> PhasePlan(
-            "fb_max_hangs_10s", "fb_max_hangs_10s", "pull_weighted_strength", "climb_limit_bouldering",
-            if (goal == Goal.SPORT_CLIMBING) "climb_route_intervals" else "climb_limit_bouldering",
-            "core_front_lever_adv", "core_dragonflag", "push_ohp", "push_dips",
-        )
-        Phase.POWER_ENDURANCE -> when (goal) {
-            Goal.BOULDERING -> PhasePlan(
-                "fb_max_hangs_10s", "fb_max_hangs_10s", "pull_explosive", "climb_campus_ladders",
-                "climb_limit_bouldering", "core_front_lever_raises", "core_pike_compression", "push_ohp", "push_deficit_pushups",
-            )
-            Goal.SPORT_CLIMBING -> PhasePlan(
-                "fb_repeaters_73", "fb_repeaters_73", "pull_weighted_volume", "climb_4x4",
-                "climb_route_intervals", "core_front_lever_raises", "core_hanging_leg_raise", "push_deficit_pushups", "push_dips",
-            )
-            Goal.GENERAL_STRENGTH -> PhasePlan(
-                "fb_max_hangs_10s", "fb_repeaters_73", "pull_weighted_strength", "climb_4x4",
-                "climb_limit_bouldering", "core_front_lever_raises", "core_dragonflag", "push_ohp", "push_dips",
-            )
-        }
-        Phase.PEAK -> PhasePlan(
-            "fb_max_hangs_10s", "fb_max_hangs_10s", "pull_explosive", "climb_projecting", "climb_projecting",
-            "core_hollow_body", "core_hanging_leg_raise", "push_deficit_pushups", "push_reverse_wrist_curl",
-        )
-    }
-
-    private fun buildDays(
-        phase: Phase,
-        goal: Goal,
-        weekInBlock: Int,
-        weekStart: Long,
-        baselineOn: (Long) -> StrengthBaseline,
-        exercises: Map<String, Exercise>,
-        equipment: Set<Equipment>,
-        calibrate: Set<MaxTest> = emptySet(),
-    ): List<TrainingDay> {
-        val plan = phasePlan(phase, goal)
-        val deload = weekInBlock == BLOCK_WEEKS
-        var volume = if (deload) DELOAD_VOLUME else 1.0
-        if (phase == Phase.PEAK) volume = minOf(volume, TAPER_VOLUME)
-        // Linear intensity wave across the block; deload holds week-3 intensity.
-        val intensityOffset = (minOf(weekInBlock, 3) - 2) * WEEKLY_INTENSITY_STEP
-
-        fun rx(offset: Int, vararg ids: String): List<Prescription> {
-            val baseline = baselineOn(weekStart + offset)
-            return ids
-                .mapNotNull { id -> resolve(id, exercises, equipment)?.let { ex -> ex to exercises[id]?.takeIf { it.id != ex.id } } }
-                .distinctBy { it.first.id }
-                .map { (ex, planned) -> prescribe(ex, planned, volume, intensityOffset, baseline, equipment) }
-        }
-
-        fun day(offset: Int, vararg ids: String): TrainingDay {
-            val items = rx(offset, *ids)
-            return TrainingDay(weekStart + offset, offset + 1, titleFor(items), items)
-        }
-
-        /** A test day with the [tests] the equipment allows, or [otherwise] when none is possible. */
-        fun testDay(offset: Int, title: String, tests: List<MaxTest>, warmDown: List<String>, otherwise: () -> TrainingDay): TrainingDay {
-            val items = rx(offset, *tests.map { it.testId }.toTypedArray())
-            return if (items.isEmpty()) otherwise() else TrainingDay(weekStart + offset, offset + 1, title, items + rx(offset, *warmDown.toTypedArray()), isBenchmark = true)
-        }
-
-        val upperTests = MaxTest.UPPER_BODY.filter { !weekIsCalibration(calibrate) || it in calibrate }
-        val fingerTests = MaxTest.FINGERS_AND_PULL.filter { !weekIsCalibration(calibrate) || it in calibrate }
-        val rest = TrainingDay(weekStart + 6, 7, "Rest", emptyList(), isRest = true)
-
-        val day1 = { day(0, plan.hang, plan.pull, plan.coreA, "mob_scap_pullups") }
-        val day4 = { day(3, plan.hang2, plan.coreB, "core_hollow_body", "push_finger_extensions", "mob_wall_slides", "mob_ytw") }
-        val day5 = { day(4, plan.climbB, plan.pushB, "mob_german_hang", "mob_doorway_pec") }
-        return listOf(
-            // Calibration week: anything never tested is measured first, and the loads follow from the next day.
-            if (fingerTests.isNotEmpty() && weekIsCalibration(calibrate)) testDay(0, "Test Day – Fingers & Pull-up", fingerTests, listOf("mob_scap_pullups"), day1) else day1(),
-            day(1, plan.climbA, plan.pushA, "push_reverse_wrist_curl", "mob_cossack_squat", "mob_90_90"),
-            day(2, "mob_jefferson_curl", "mob_frog_stretch", "mob_middle_split", "mob_thoracic_rotation", "mob_band_external_rotation"),
-            if (upperTests.isNotEmpty() && weekIsCalibration(calibrate)) testDay(3, "Test Day – Upper Body", upperTests, listOf("mob_doorway_pec"), day4) else day4(),
-            // Deload week: low volume, so the maxes are tested fresh at its end for the next block.
-            if (deload) testDay(4, "Test Day – Upper Body", MaxTest.UPPER_BODY, listOf("mob_doorway_pec"), day5) else day5(),
-            day(5, "mob_couch_stretch", "mob_pancake", "core_pike_compression"),
-            if (deload) testDay(6, "Test Day – Fingers & Pull-up", MaxTest.FINGERS_AND_PULL, emptyList()) { rest } else rest,
-        )
-    }
-
-    private fun weekIsCalibration(calibrate: Set<MaxTest>) = calibrate.isNotEmpty()
-
     /** One exercise of a session: sets from the week's volume, load / reps / hold time from the athlete's maxes. */
-    private fun prescribe(
+    internal fun prescribe(
         ex: Exercise,
         planned: Exercise?,
         volume: Double,
         intensityOffset: Double,
         baseline: StrengthBaseline,
         equipment: Set<Equipment>,
+        setsOverride: Int? = null,
     ): Prescription {
-        val sets = if (ex.category.isMobility || ex.category == ExerciseCategory.BENCHMARK) ex.sets
-        else max(1, (ex.sets * volume).roundToInt())
+        val baseSets = setsOverride ?: ex.sets
+        // Low-intensity hangs and deload climbing are already easy: they keep their full length.
+        val scaled = ex.category !in Sessions.UNSCALED && ex.id != "fb_low_intensity" && ex.id != "climb_easy_volume"
+        val sets = if (scaled) max(1, (baseSets * volume).roundToInt()) else baseSets
+        // Untimed climbing (volume, pyramids…) shortens with the deload and taper too, never below 15 min.
+        val minutes = if (scaled && ex.minutes > 0) max(minOf(15, ex.minutes), (ex.minutes * volume).roundToInt()) else ex.minutes
         val share = ex.loadBasis in setOf(LoadBasis.PULLUP_REPS, LoadBasis.PUSHUP_REPS, LoadBasis.FL_HOLD)
         val intensity = ex.intensity?.let { (it + intensityOffset).coerceIn(if (share) 0.2 else 0.4, if (share) 0.9 else 0.95) }
         val max = baseline.max(MaxTest.forBasis(ex.loadBasis))
@@ -512,6 +532,7 @@ object Periodization {
             ex, sets, reps, workSec, ex.repRestSec, ex.setRestSec, intensity,
             loadText(ex, intensity, baseline, equipment), substitutedFor = planned?.name,
             load = shortLoad(ex, intensity, baseline, equipment),
+            minutes = minutes,
         )
     }
 }
