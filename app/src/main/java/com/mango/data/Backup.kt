@@ -2,16 +2,12 @@ package com.mango.data
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
 
 /**
  * A complete, human-readable save of everything the user created or changed: profile and options,
- * custom / edited / removed recipes, own foods, pantry, scanned barcodes, benchmarks and the meal plan.
- * Bundled catalog data (foods, recipes, exercises) is not stored – it ships with the app.
+ * custom / edited / removed recipes, own foods, pantry, scanned barcodes and the meal plan.
+ * Bundled catalog data (foods, recipes) is not stored – it ships with the app.
  *
  * Database ids differ between installs, so everything is cross-referenced by name; recipe ids are kept
  * only to link custom recipes to the meals that use them.
@@ -33,7 +29,8 @@ data class MangoBackup(
     val recipeNames: Map<Long, String> = emptyMap(),
     val pantry: List<BackupPantryItem> = emptyList(),
     val barcodes: List<BackupBarcode> = emptyList(),
-    val benchmarks: List<Benchmark> = emptyList(),
+    /** Climbing data of Mango 1, in the shape of a Mango 1 backup: Klimb reads it from here. */
+    val climbing: JsonObject? = null,
     val meals: List<MealSlot> = emptyList(),
 )
 
@@ -52,13 +49,12 @@ data class BackupSummary(
     val userFoods: Int,
     val pantryItems: Int,
     val meals: Int,
-    val benchmarks: Int,
     val hasProfile: Boolean,
 )
 
 object BackupCodec {
-    /** 2: per-test benchmark results; dumbbells split from weights. */
-    const val FORMAT = 3
+    /** 4: climbing moved out of the profile (it lives in Klimb). */
+    const val FORMAT = 4
     const val MIME = "application/json"
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -69,7 +65,7 @@ object BackupCodec {
         recipes: List<Recipe>,
         pantry: List<PantryItem>,
         barcodes: List<BarcodeProduct>,
-        benchmarks: List<Benchmark>,
+        climbing: String?,
         meals: List<MealSlot>,
         appVersion: String,
         createdAt: String,
@@ -87,7 +83,7 @@ object BackupCodec {
             recipeNames = referenced.distinct().mapNotNull { id -> recipeById[id]?.let { id to it.name } }.toMap(),
             pantry = pantry.mapNotNull { p -> foodName[p.foodId]?.let { BackupPantryItem(it, p.grams, p.expiresOnEpochDay, p.addedOnEpochDay, p.frozen) } },
             barcodes = barcodes.mapNotNull { b -> foodName[b.foodId]?.let { BackupBarcode(b.barcode, b.productName, it) } },
-            benchmarks = benchmarks,
+            climbing = climbing?.let { json.parseToJsonElement(it) as JsonObject },
             meals = meals,
         )
     }
@@ -97,7 +93,7 @@ object BackupCodec {
     /** Parses a backup file; throws [IllegalArgumentException] with a readable message when it isn't one. */
     fun decode(text: String): MangoBackup {
         val backup = try {
-            json.decodeFromJsonElement(MangoBackup.serializer(), upgradeLegacy(json.parseToJsonElement(text)))
+            json.decodeFromJsonElement(MangoBackup.serializer(), json.parseToJsonElement(text))
         } catch (e: Exception) {
             throw IllegalArgumentException("This file is not a Mango backup.")
         }
@@ -106,21 +102,8 @@ object BackupCodec {
         return backup
     }
 
-    /** Backups made before per-test results stored fingers and pull-ups in their own fields. */
-    private fun upgradeLegacy(root: JsonElement): JsonElement {
-        val obj = root as? JsonObject ?: return root
-        val benchmarks = obj["benchmarks"] as? JsonArray ?: return root
-        val upgraded = JsonArray(benchmarks.map { b ->
-            val o = b.jsonObject
-            if ("results" in o) return@map o
-            val results = buildMap {
-                (o["fingerMaxAddedKg"] as? JsonPrimitive)?.let { put("FINGER", it) }
-                (o["pullUpMaxAddedKg"] as? JsonPrimitive)?.let { put("PULL", it) }
-            }
-            JsonObject(o - "fingerMaxAddedKg" - "pullUpMaxAddedKg" + ("results" to JsonObject(results)))
-        })
-        return JsonObject(obj + ("benchmarks" to upgraded))
-    }
+    /** The climbing data a backup holds, ready to be stored or written to a file. */
+    fun climbingJson(b: MangoBackup): String? = b.climbing?.let { json.encodeToString(JsonObject.serializer(), it) }
 
     fun summary(b: MangoBackup) = BackupSummary(
         createdAt = b.createdAt,
@@ -130,7 +113,6 @@ object BackupCodec {
         userFoods = b.userFoods.size,
         pantryItems = b.pantry.size,
         meals = b.meals.size,
-        benchmarks = b.benchmarks.size,
         hasProfile = b.profile != null,
     )
 
@@ -147,15 +129,5 @@ object BackupCodec {
         b.meals.mapNotNull { m -> resolve(m.recipeId)?.let { m.copy(recipeId = it) } }
 
     fun restoredProfile(b: MangoBackup, resolve: (Long) -> Long?): UserProfile? =
-        b.profile?.let { p ->
-            // Before format 2, "free weights" also meant dumbbells for the press.
-            val equipment = if (b.format < 2 && Equipment.WEIGHTS in p.equipment && Equipment.DUMBBELLS !in p.equipment) {
-                Equipment.entries.filter { it in p.equipment || it == Equipment.DUMBBELLS }
-            } else {
-                p.equipment
-            }
-            // Before format 3 there were no climbing settings: a sport-climbing goal means routes.
-            val disciplines = if (b.format < 3 && p.goal == Goal.SPORT_CLIMBING) listOf(Discipline.ROUTES) else p.disciplines
-            p.copy(breakfastPicks = p.breakfastPicks.mapNotNull(resolve), equipment = equipment, disciplines = disciplines)
-        }
+        b.profile?.let { p -> p.copy(breakfastPicks = p.breakfastPicks.mapNotNull(resolve)) }
 }

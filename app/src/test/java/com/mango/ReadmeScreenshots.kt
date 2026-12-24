@@ -11,7 +11,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -19,15 +18,10 @@ import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mango.data.ActivityLevel
-import com.mango.data.Benchmark
-import com.mango.data.Equipment
-import com.mango.data.Goal
 import com.mango.data.KitchenTool
 import com.mango.data.MangoBackup
-import com.mango.data.ProgramMode
 import com.mango.data.Sex
 import com.mango.data.UserProfile
-import com.mango.data.WeakPoint
 import com.mango.data.WholeChickenMode
 import com.mango.domain.WholeChicken
 import kotlinx.coroutines.flow.first
@@ -56,31 +50,14 @@ class ReadmeScreenshots {
     private val out = File("build/readme-screenshots").apply { mkdirs() }
     private val app get() = ApplicationProvider.getApplicationContext<MangoApp>()
 
-    /** Week 7 of an evergreen program (a max-strength day today, test days next week), two rounds of tests, whole chicken on. */
-    private fun demo(today: Long): MangoBackup {
-        val start = today - 42
-        fun results(vararg r: Pair<String, Double>) = r.toMap()
-        return MangoBackup(
-            profile = UserProfile(
-                age = 31, heightCm = 178.0, weightKg = 70.0, sex = Sex.MALE, activityLevel = ActivityLevel.MODERATE,
-                fingerMaxAddedKg = 15.0, pullUpMaxAddedKg = 20.0, groceryDay = java.time.LocalDate.ofEpochDay(today).dayOfWeek.value,
-                goal = Goal.BOULDERING, programMode = ProgramMode.EVERGREEN, programStartEpochDay = start,
-                equipment = Equipment.DEFAULT, wholeChicken = WholeChickenMode.ALWAYS, chickenKg = 1.6,
-                kitchen = listOf(KitchenTool.PRESSURE_COOKER, KitchenTool.AIR_FRYER),
-                climbingDays = 4, boulderMax = "7A", boulderFlash = "6B+",
-                weakPoints = listOf(WeakPoint.SLAB, WeakPoint.DYNAMIC), weakPointsCheckedOn = today - 10,
-            ),
-            benchmarks = listOf(
-                Benchmark(epochDay = start - 3, bodyWeightKg = 70.5, results = results(
-                    "FINGER" to 15.0, "PULL" to 20.0, "DIP" to 12.0, "PRESS" to 40.0, "PUSHUP_REPS" to 28.0, "PULLUP_REPS" to 11.0, "FRONT_LEVER" to 14.0,
-                )),
-                Benchmark(epochDay = start + 25, bodyWeightKg = 70.0, results = results(
-                    "FRONT_LEVER" to 17.0, "PULLUP_REPS" to 12.0, "DIP" to 15.0, "PRESS" to 42.5, "PUSHUP_REPS" to 32.0,
-                )),
-                Benchmark(epochDay = start + 27, bodyWeightKg = 70.0, results = results("FINGER" to 18.0, "PULL" to 22.5)),
-            ),
-        )
-    }
+    /** Grocery day, whole chicken on. */
+    private fun demo(today: Long) = MangoBackup(
+        profile = UserProfile(
+            age = 31, heightCm = 178.0, weightKg = 70.0, sex = Sex.MALE, activityLevel = ActivityLevel.MODERATE,
+            groceryDay = java.time.LocalDate.ofEpochDay(today).dayOfWeek.value,
+            wholeChicken = WholeChickenMode.ALWAYS, chickenKg = 1.6, kitchen = listOf(KitchenTool.PRESSURE_COOKER, KitchenTool.AIR_FRYER),
+        ),
+    )
 
     /** Every window on screen (the activity plus any dialog), from the framework's window list. */
     @Suppress("UNCHECKED_CAST")
@@ -129,36 +106,6 @@ class ReadmeScreenshots {
         val repo = app.repository
         val today = repo.today()
         runBlocking { withTimeout(120_000) { repo.restore(demo(today)) } }
-
-        // Train: this week, the plan strip and the maxes.
-        waitForText("Your maxes")
-        shot("train")
-
-        // Today's climbing session, block by block.
-        compose.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Start session"))
-        compose.onNodeWithText("Start session").performClick()
-        waitForText("Start guided session")
-        compose.mainClock.advanceTimeBy(2_000)
-        shot("session")
-        back()
-
-        // A test day of next week's deload, from the plan.
-        compose.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Full plan", substring = true))
-        compose.onNodeWithText("Full plan", substring = true).performClick()
-        waitForText("Your plan")
-        // Let the navigation transition end so the plan is the only scrolling list.
-        compose.mainClock.advanceTimeBy(2_000)
-        compose.waitForIdle()
-        // The current block is open with its weeks inside one card: scroll the rows themselves into view.
-        compose.onNodeWithText("Week 8").performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Test Day – Upper Body").performScrollTo().performClick()
-        waitForText("Enter test results")
-        // Past the warm-up: the tests themselves.
-        compose.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Max Push-ups Test"))
-        shot("test-day")
-        back()
-        back()
 
         // Grocery: the menu, then the shopping list with the whole bird.
         tab("Grocery")

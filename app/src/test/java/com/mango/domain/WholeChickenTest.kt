@@ -85,7 +85,7 @@ class WholeChickenTest {
     private fun plan(pantry: List<StockItem>, start: Long, kitchen: Set<KitchenTool> = emptySet()) =
         MealPlanner.plan(
             (start..start + 6).flatMap { d -> MealType.entries.map { d to it } },
-            PlanRequest(recipes, byName, pantry, start, emptyList(), kitchen = kitchen) { NutritionEngine.targets(profile, Phase.BASE) },
+            PlanRequest(recipes, byName, pantry, start, emptyList(), kitchen = kitchen) { NutritionEngine.targets(profile.copy(proteinPerKg = 1.6)) },
         )
 
     @Test fun theWeekIsBuiltAroundTheBird() {

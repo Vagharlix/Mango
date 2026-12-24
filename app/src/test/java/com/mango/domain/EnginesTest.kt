@@ -1,18 +1,13 @@
 package com.mango.domain
 
 import com.mango.data.ActivityLevel
-import com.mango.data.Benchmark
-import com.mango.data.Equipment
-import com.mango.data.Exercise
 import com.mango.data.Food
 import com.mango.data.FoodCategory
-import com.mango.data.Goal
 import com.mango.data.MealSlot
 import com.mango.data.MealStatus
 import com.mango.data.MealType
 import com.mango.data.OpenFoodFacts
 import com.mango.data.PantryItem
-import com.mango.data.ProgramMode
 import com.mango.data.Recipe
 import com.mango.data.RecipeIngredient
 import com.mango.data.Sex
@@ -31,14 +26,12 @@ class EnginesTest {
     private val assets = listOf("src/main/assets", "app/src/main/assets").map(::File).first { it.exists() }
     private val foods: List<Food> = json.decodeFromString(File(assets, "foods.json").readText())
     private val foodsByName = foods.mapIndexed { i, f -> f.copy(id = i + 1L) }.associateBy { it.name }
-    private val exercises: Map<String, Exercise> =
-        json.decodeFromString<List<Exercise>>(File(assets, "exercises.json").readText()).associateBy { it.id }
     private val recipes: List<Recipe> = json.decodeFromString<List<Recipe>>(File(assets, "recipes.json").readText())
         .mapIndexed { i, r -> NutritionEngine.withNutrients(r.copy(id = i + 1L), foodsByName) }
 
     private val profile = UserProfile(
         age = 30, heightCm = 180.0, weightKg = 70.0, sex = Sex.MALE, activityLevel = ActivityLevel.MODERATE,
-        fingerMaxAddedKg = 20.0, pullUpMaxAddedKg = 30.0, programStartEpochDay = LocalDate.of(2026, 1, 5).toEpochDay(),
+        proteinPerKg = 1.6,
     )
 
     // ---------- Nutrition ----------
@@ -50,12 +43,12 @@ class EnginesTest {
     }
 
     @Test fun macroTargetsFollowIssnAndAcsm() {
-        val t = NutritionEngine.targets(profile, Phase.MAX_STRENGTH)
+        val t = NutritionEngine.targets(profile.copy(proteinPerKg = 2.2))
         assertEquals(2.2 * 70, t.proteinG, 0.01)
         val energy = t.proteinG * 4 + t.carbsG * 4 + t.fatG * 9
         assertEquals(t.kcal, energy, 0.5)
         assertTrue(t.fatShare in 0.199..0.351)
-        assertEquals(1.6 * 70, NutritionEngine.targets(profile, Phase.BASE).proteinG, 0.01)
+        assertEquals(1.6 * 70, NutritionEngine.targets(profile).proteinG, 0.01)
         assertEquals(30.0, t.fiberG, 0.0)
     }
 
@@ -101,147 +94,6 @@ class EnginesTest {
         }
     }
 
-    // ---------- Periodization ----------
-
-    @Test fun phaseRatios() {
-        assertEquals(listOf(4, 4, 3, 1), Periodization.allocateWeeks(12).values.toList())
-        assertEquals(listOf(2, 2, 1, 1), Periodization.allocateWeeks(6).values.toList())
-        assertEquals(listOf(9, 8, 5, 2), Periodization.allocateWeeks(24).values.toList())
-        listOf(4, 5, 7, 9, 16, 30, 52).forEach { assertEquals(it, Periodization.allocateWeeks(it).values.sum()) }
-    }
-
-    @Test fun fixedScheduleHasDeloadsAndBenchmarks() {
-        val p = profile.copy(programMode = ProgramMode.FIXED, programWeeks = 12)
-        val weeks = Periodization.build(p, exercises, emptyList(), p.programStartEpochDay)
-        assertEquals(12, weeks.size)
-        weeks.forEach { w ->
-            assertEquals(7, w.days.size)
-            assertEquals((w.index + 1) % 4 == 0, w.isDeload)
-            assertEquals(w.isDeload, w.days[6].isBenchmark)
-        }
-        assertEquals(Phase.BASE, weeks[0].phase)
-        assertEquals(Phase.PEAK, weeks[11].phase)
-        // Max strength: 3-4 max hangs (Lattice) before the limit problems.
-        val maxHangsW3 = weeks[6].days[0].items.first { it.exercise.id == "fb_max_hangs_10s" }
-        assertEquals(4, maxHangsW3.sets)
-        assertTrue(maxHangsW3.intensity!! in 0.80..0.90)
-        // Deload: easy climbing only – no max hangs, limit problems or board – and -40 % sets on strength work.
-        val deload = weeks[7]
-        assertTrue(deload.days.flatMap { it.items }.none { it.exercise.id in setOf("fb_max_hangs_10s", "climb_limit_bouldering", "climb_board_session") })
-        assertTrue(deload.days.filter { it.kind == SessionKind.EASY }.size == p.climbingDays - 1) // one climbing day became a test day
-        val ohp = { w: Int -> weeks[w].days[1].items.first { it.exercise.id == "push_ohp" } }
-        assertEquals(4, ohp(6).sets)
-        assertEquals(2, ohp(7).sets)
-        assertEquals(ohp(6).intensity!!, ohp(7).intensity!!, 1e-9)
-    }
-
-    @Test fun repeatersMatchProtocol() {
-        val w = Periodization.build(profile, exercises, emptyList(), profile.programStartEpochDay)[1]
-        val rep = w.days[0].items.first { it.exercise.id == "fb_repeaters_73" }
-        assertEquals(6, rep.reps)
-        assertEquals(7, rep.workSec)
-        assertEquals(3, rep.repRestSec)
-        assertEquals(180, rep.setRestSec)
-        assertTrue(rep.intensity!! in 0.60..0.70)
-        val intervals = Periodization.intervals(rep)
-        assertEquals(rep.sets * rep.reps, intervals.count { it.isWork })
-    }
-
-    @Test fun benchmarkUpdatesNextBlockOnly() {
-        val start = profile.programStartEpochDay
-        val bench = Benchmark(epochDay = start + 27, bodyWeightKg = 70.0, results = mapOf("FINGER" to 30.0, "PULL" to 40.0))
-        val weeks = Periodization.build(profile, exercises, listOf(bench), start)
-        fun load(w: Int) = weeks[w].days[0].items.first { it.exercise.category.name == "FINGERBOARD" }.loadText
-        assertEquals(-13.5, Periodization.targetAddedKg(0.625, 70.0, 20.0), 0.0)
-        // Nothing was tested before the program started: week 1 opens with the calibration tests.
-        assertTrue(weeks[0].days[0].isBenchmark)
-        // Week 2: 65 % of (70 + 20) - 70 = -11.5 kg (profile estimate)
-        assertTrue(load(1), load(1).startsWith("BW − 11.5"))
-        // Week 3 of block 1 still uses the old baseline: 67.5 % of 90 - 70 = -9.25 -> -9
-        assertTrue(load(2), load(2).startsWith("BW − 9 "))
-        // Block 2 (Max Strength, max hangs at 82.5 %) uses the new 30 kg benchmark: 0.825 * 100 - 70 = 12.5
-        assertTrue(load(4), load(4).startsWith("BW + 12.5"))
-    }
-
-    @Test fun evergreenCyclesSixteenWeeks() {
-        val weeks = Periodization.build(profile, exercises, emptyList(), profile.programStartEpochDay)
-        assertEquals(32, weeks.size)
-        assertEquals(Phase.BASE, weeks[16].phase)
-        assertEquals(Phase.POWER_ENDURANCE, weeks[8].phase)
-        assertEquals(Phase.PEAK, weeks[12].phase)
-    }
-
-    @Test fun guidedSessionChainsExercisesWithSetUpBreaks() {
-        val day = weeksWith(Equipment.DEFAULT)[5].days[0] // Max Strength, day 1
-        val all = Periodization.sessionIntervals(day.items)
-        val timed = day.items.filter { it.isTimed }
-        assertEquals(1, all.count { it.label == "GET READY" })
-        assertEquals(timed.size - 1, all.count { it.label == "SET UP" && it.seconds == 60 })
-        assertEquals(timed.sumOf { p -> Periodization.intervals(p).count { it.isWork } }, all.count { it.isWork })
-        val hang = day.items.first { it.exercise.id == "fb_max_hangs_10s" }
-        assertEquals("HANG", Periodization.intervals(hang)[1].label)
-        assertEquals("+6.5 kg", hang.load) // 85 % of (70 + 20) - 70
-        assertTrue(Periodization.estimateMinutes(day.items) in 90..150)
-    }
-
-    // ---------- Equipment ----------
-
-    private fun weeksWith(equipment: List<Equipment>) =
-        Periodization.build(profile.copy(equipment = equipment), exercises, emptyList(), profile.programStartEpochDay)
-
-    @Test fun substitutionChainsReferenceRealExercises() {
-        Periodization.SUBSTITUTES.forEach { (id, subs) ->
-            assertNotNull(id, exercises[id])
-            subs.forEach { assertNotNull("$id -> $it", exercises[it]) }
-        }
-    }
-
-    @Test fun missingHangboardFallsBackToEdgeLiftsThenClimbing() {
-        val noBoard = Equipment.DEFAULT - Equipment.FINGERBOARD
-        val maxStrengthDay1 = weeksWith(noBoard)[5].days[0].items
-        assertTrue(maxStrengthDay1.none { it.exercise.requires.flatten().contains(Equipment.FINGERBOARD) })
-        val sub = maxStrengthDay1.first { it.substitutedFor == "Max Hangs 10 s (20 mm)" }
-        assertEquals("climb_limit_bouldering", sub.exercise.id)
-
-        // The hangboard warm-up moves to the wall's holds.
-        assertEquals("warm_wall_hangs", maxStrengthDay1.first { it.substitutedFor == "Hangboard Warm-up Ladder (8 min)" }.exercise.id)
-
-        val withEdge = weeksWith(noBoard + Equipment.LIFTING_EDGE)[5].days[0].items
-        assertEquals("fb_edge_lift_max", withEdge.first { it.substitutedFor == "Max Hangs 10 s (20 mm)" }.exercise.id)
-        // No hangboard -> the max-hang test is dropped from benchmark day, the pull-up test remains.
-        assertEquals(listOf("bench_pullup_1rm"), weeksWith(noBoard)[3].days[6].items.filter { it.section == Section.TEST }.map { it.exercise.id })
-    }
-
-    @Test fun bodyweightOnlyStillProducesAFullPlan() {
-        val weeks = weeksWith(emptyList())
-        weeks.forEach { w ->
-            w.days.forEach { d ->
-                d.items.forEach { assertTrue(it.exercise.id, it.exercise.isAvailable(emptyList())) }
-                if (d.dayNumber < 7) assertTrue("week ${w.index} day ${d.dayNumber}", d.items.isNotEmpty())
-            }
-            assertTrue(w.days[6].isRest) // no benchmark possible without equipment
-        }
-        assertTrue(weeks[0].days[0].items.any { it.exercise.category.name == "PULL" })
-    }
-
-    @Test fun hangLoadsAdaptWithoutWeights() {
-        val noWeights = Equipment.DEFAULT - Equipment.WEIGHTS
-        val hang = weeksWith(noWeights)[5].days[0].items.first { it.exercise.id == "fb_max_hangs_10s" }
-        assertTrue(hang.loadText, hang.loadText.startsWith("Bodyweight"))
-        assertEquals("pull_bodyweight_tempo", weeksWith(noWeights)[5].days[0].items.first { it.exercise.category.name == "PULL" }.exercise.id)
-    }
-
-    @Test fun dayTitlesReflectActualContent() {
-        assertEquals("Max strength · limit bouldering", weeksWith(Equipment.DEFAULT)[1].days[0].title)
-        assertEquals("Technique & volume", weeksWith(Equipment.DEFAULT)[1].days[2].title)
-        assertEquals("Flexibility & mobility", weeksWith(Equipment.DEFAULT)[0].days[5].title)
-        assertEquals("Power · board", weeksWith(Equipment.DEFAULT)[5].days[4].title)
-        assertEquals("Power · steep bouldering", weeksWith(Equipment.DEFAULT - Equipment.TRAINING_BOARD)[5].days[4].title)
-        val noWall = weeksWith(Equipment.DEFAULT - Equipment.BOULDER_WALL - Equipment.ROPE_WALL)
-        assertTrue(noWall.flatMap { it.days }.none { d -> d.items.any { it.exercise.id.startsWith("climb_") } })
-        assertTrue(noWall.flatMap { it.days }.none { it.title.contains("bouldering") || it.title.contains("Technique") })
-    }
-
     // ---------- Meal planning ----------
 
     private fun request(
@@ -251,7 +103,7 @@ class EnginesTest {
         boost: Boolean = false,
         today: Long = LocalDate.of(2026, 10, 31).toEpochDay(),
     ) = PlanRequest(recipes, foodsByName, pantry, today, dislikes, false, boost, existing) {
-        NutritionEngine.targets(profile, Phase.BASE)
+        NutritionEngine.targets(profile)
     }
 
     private fun week(today: Long) = (today..today + 6).flatMap { d -> MealType.entries.map { d to it } }
@@ -489,7 +341,7 @@ class EnginesTest {
     }
 
     @Test fun portionsScaleToMealEnergyTarget() {
-        val t = NutritionEngine.targets(profile, Phase.BASE)
+        val t = NutritionEngine.targets(profile)
         val r = recipes.first { it.mealType == MealType.DINNER }
         val p = MealPlanner.portionsFor(r, MealType.DINNER, t)
         assertEquals(t.kcal * 0.30, r.perServing.kcal * p, r.perServing.kcal * 0.125 + 1)
@@ -515,7 +367,7 @@ class EnginesTest {
         val req = request(pantry = pantry, boost = true, today = today)
         val r = recipes.first { it.name == "Chickpea Spinach Curry" }
         val stock = MealPlanner.Stock(pantry)
-        val t = NutritionEngine.targets(profile, Phase.BASE)
+        val t = NutritionEngine.targets(profile)
         val boosted = MealPlanner.score(r, 2.0, today, stock, req, t)
         val normal = MealPlanner.score(r, 2.0, today, stock, req.copy(produceBoost = false), t)
         assertTrue(boosted.expiring > 0 && normal.expiring == 0.0) // 4 days out: only inside the boosted window
@@ -545,6 +397,5 @@ class EnginesTest {
 
     @Test fun categoriesExist() {
         assertTrue(foods.any { it.category == FoodCategory.PRODUCE && it.seasonMonths.isNotEmpty() })
-        assertEquals(Goal.BOULDERING, profile.goal)
     }
 }

@@ -122,8 +122,8 @@ fun BackupScreen(onBack: () -> Unit) {
             BackHeader("Backup & restore", onBack)
             Text(
                 "Everything stays on your phone. A backup is a small file you keep where you like – Downloads, a USB key, " +
-                    "a synced folder – with your profile and options, your own and edited recipes, removed recipes, foods, pantry, " +
-                    "benchmarks and meal plan.",
+                    "a synced folder – with your profile and options, your own and edited recipes, removed recipes, foods, pantry " +
+                    "and meal plan.",
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
@@ -190,7 +190,6 @@ fun BackupScreen(onBack: () -> Unit) {
                             "${s.userFoods} own foods",
                             "${s.pantryItems} pantry items",
                             "${s.meals} planned meals",
-                            "${s.benchmarks} benchmarks",
                         ).joinToString(" · "),
                         fontSize = 13.sp,
                     )

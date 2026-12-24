@@ -21,7 +21,7 @@ class BackupTest {
         recipes = listOf(bowl, edited, removed, mine),
         pantry = listOf(PantryItem(id = 5, foodId = 2, grams = 120.0, expiresOnEpochDay = 20_400, addedOnEpochDay = 20_390)),
         barcodes = listOf(BarcodeProduct("3017620422003", "Bar", 2)),
-        benchmarks = listOf(Benchmark(id = 3, epochDay = 20_000, bodyWeightKg = 68.0, results = mapOf("FINGER" to 12.0, "PULL" to 25.0, "DIP" to 15.0))),
+        climbing = """{"app":"Mango","format":3,"profile":{"climbingDays":4},"benchmarks":[]}""",
         meals = listOf(
             MealSlot(20_400, MealType.LUNCH, recipeId = 10, portions = 1.2),
             MealSlot(20_400, MealType.DINNER, recipeId = 40, portions = 1.0, status = MealStatus.COOKED),
@@ -69,38 +69,23 @@ class BackupTest {
         assertEquals(68.0, p.weightKg, 0.0)
     }
 
+    /** Klimb reads the climbing data from there: it must come out exactly as it went in. */
     @Test
-    fun oldBackupsKeepTheirFingerAndPullUpResults() {
-        val legacy = """{"app":"Mango","format":1,"benchmarks":[{"id":3,"epochDay":20000,"fingerMaxAddedKg":12.0,"pullUpMaxAddedKg":25.5,"bodyWeightKg":68.0}]}"""
-        val b = BackupCodec.decode(legacy).benchmarks.single()
-        assertEquals(mapOf("FINGER" to 12.0, "PULL" to 25.5), b.results)
-        assertEquals(68.0, b.bodyWeightKg, 0.0)
+    fun climbingDataOfMango1TravelsUntouched() {
+        val decoded = BackupCodec.decode(BackupCodec.encode(sample()))
+        assertEquals(4, decoded.format)
+        assertEquals("""{"app":"Mango","format":3,"profile":{"climbingDays":4},"benchmarks":[]}""", BackupCodec.climbingJson(decoded)!!.filterNot(Char::isWhitespace))
+        assertNull(BackupCodec.climbingJson(BackupCodec.decode("""{"app":"Mango","format":4}""")))
     }
 
     @Test
-    fun oldBackupsWithFreeWeightsKeepThePress() {
-        val legacy = """{"app":"Mango","format":1,"profile":{"equipment":["PULL_UP_BAR","WEIGHTS"]}}"""
-        val p = BackupCodec.restoredProfile(BackupCodec.decode(legacy)) { it }!!
-        assertEquals(listOf(Equipment.PULL_UP_BAR, Equipment.WEIGHTS, Equipment.DUMBBELLS), p.equipment)
-        // A current backup keeps exactly what was ticked.
-        val current = BackupCodec.decode(BackupCodec.encode(sample().copy(profile = profile.copy(equipment = listOf(Equipment.WEIGHTS)))))
-        assertEquals(listOf(Equipment.WEIGHTS), BackupCodec.restoredProfile(current) { it }!!.equipment)
-    }
-
-    @Test
-    fun climbingSettingsSurviveABackup() {
-        val climbing = profile.copy(
-            climbingDays = 4, disciplines = listOf(Discipline.BOULDER, Discipline.ROUTES), boulderMax = "7A", routeOnsight = "6c",
-            weakPoints = listOf(WeakPoint.SLAB, WeakPoint.DYNAMIC), weakPointsCheckedOn = 20_400, weakPointsEveryWeeks = 6,
-            gymScale = listOf(GymLevel("Rouge", 0xFFFA5252, "6B+"), GymLevel("Bleu foncé", 0xFF1C3FAA, "7A")), gymMax = "Rouge", gymFlash = "Rouge",
-        )
-        val p = BackupCodec.restoredProfile(BackupCodec.decode(BackupCodec.encode(sample().copy(profile = climbing)))) { it }!!
-        assertEquals(climbing.copy(breakfastPicks = p.breakfastPicks), p)
-        // Older backups get the defaults; a sport-climbing goal becomes routes.
-        val legacy = BackupCodec.restoredProfile(BackupCodec.decode("""{"app":"Mango","format":2,"profile":{"goal":"SPORT_CLIMBING"}}""")) { it }!!
-        assertEquals(3, legacy.climbingDays)
-        assertEquals(listOf(Discipline.ROUTES), legacy.disciplines)
-        assertEquals(emptyList<WeakPoint>(), legacy.weakPoints)
+    fun mango1BackupsStillRestoreTheFoodPart() {
+        val old = """{"app":"Mango","format":3,"profile":{"weightKg":66.5,"goal":"SPORT_CLIMBING","equipment":["WEIGHTS"],"climbingDays":4,"proteinOff":["pork"]},
+            "benchmarks":[{"id":3,"epochDay":20000,"bodyWeightKg":68.0,"results":{"FINGER":12.0}}]}"""
+        val p = BackupCodec.restoredProfile(BackupCodec.decode(old)) { it }!!
+        assertEquals(66.5, p.weightKg, 0.0)
+        assertEquals(listOf("pork"), p.proteinOff)
+        assertEquals(1.8, p.proteinPerKg, 0.0)
     }
 
     @Test
