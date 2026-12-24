@@ -161,6 +161,21 @@ class WholeChickenTest {
         assertTrue(later.isEmpty())
     }
 
+    /** The breakdown leaves one fillet out for a 200 g need: thawing another for the last 16 g would undo it. */
+    @Test fun aFewGramsShortDoNotThawAWholePiece() {
+        val f = byName
+        fun thawed(grams: Double): List<String> {
+            val demand = mapOf(WholeChicken.BREAST to listOf(today to grams))
+            val lots = WholeChicken.allocate(1, kg, today, demand).mapIndexed { i, l ->
+                KitchenPrep.PantryLot(i + 1L, f.getValue(l.food), l.grams, today + if (l.frozen) 270 else 2, l.frozen, today)
+            }
+            return KitchenPrep.tasks(today, lots, demand, today, kg, emptySet()) { "tomorrow" }
+                .filterIsInstance<KitchenPrep.Thaw>().flatMap { it.items }.map { it.label }
+        }
+        assertEquals(emptyList<String>(), thawed(200.0))
+        assertEquals(emptyList<String>(), thawed(300.0)) // both fillets stay in the fridge
+    }
+
     @Test fun oneBirdFeedsSeveralMealsAcrossBothStrategies() {
         // One-pot recipes take the whole jointed bird and cover 4 meals; spread recipes use single parts.
         val onePot = recipes.filter { r -> WholeChicken.PARTS.filter { it.food != WholeChicken.FRAME }.all { p -> r.ingredients.any { it.food == p.food } } }

@@ -256,7 +256,9 @@ object KitchenPrep {
                 val names = MealPlanner.ALIASES[food].orEmpty() + food
                 var short = grams
                 names.forEach { n -> if (short > 0) short = takeFresh(n, day, short) }
-                if (short <= 0.5) return@forEach
+                // Same tolerance as the breakdown: a few grams short of the fresh pieces is not worth a frozen one.
+                val slack = WholeChicken.part(food)?.takeIf { short < grams }?.let { WholeChicken.TOLERANCE * WholeChicken.pieceGrams(it, kg) } ?: 0.5
+                if (short <= slack) return@forEach
                 for (lot in lots.filter { it.frozen && it.food.name in names }.sortedBy { it.expiresOn }) {
                     if (short <= 0.5) break
                     val avail = frozenLeft[lot.id] ?: 0.0
