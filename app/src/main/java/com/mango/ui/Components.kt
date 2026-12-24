@@ -1,6 +1,5 @@
 package com.mango.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,8 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,43 +31,20 @@ import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mango.data.ExerciseCategory
-import com.mango.domain.Phase
 
 // Shared building blocks so every tab follows the same visual language:
 // eyebrow + big title header, uppercase section labels, 16 dp cards, one orange primary action per screen.
 
-val Pink = Color(0xFFFF8FAB)
 val Faint = Color(0xFF6B707A)
 val Hairline = Color(0xFF1F2228)
-
-fun phaseColor(phase: Phase): Color = when (phase) {
-    Phase.BASE -> Sky
-    Phase.MAX_STRENGTH -> MangoOrange
-    Phase.POWER_ENDURANCE -> Pink
-    Phase.PEAK -> Leaf
-}
-
-fun categoryColor(category: ExerciseCategory): Color = when (category) {
-    ExerciseCategory.FINGERBOARD -> MangoOrange
-    ExerciseCategory.CLIMBING, ExerciseCategory.PULL -> Sky
-    ExerciseCategory.PUSH -> Pink
-    ExerciseCategory.CORE -> Leaf
-    ExerciseCategory.BENCHMARK -> Warn
-    ExerciseCategory.MOBILITY_LOWER, ExerciseCategory.MOBILITY_UPPER -> Color(0xFFB4B8C0)
-}
 
 @Composable
 fun ScreenHeader(title: String, eyebrow: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
@@ -116,7 +90,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = Mat
     Text(text.uppercase(), modifier = modifier, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = color)
 }
 
-/** The one highlighted card of a screen (today's session, grocery day…). */
+/** The one highlighted card of a screen (grocery day…). */
 @Composable
 fun HeroCard(
     label: String,
@@ -178,29 +152,6 @@ fun StatTile(label: String, value: String, modifier: Modifier = Modifier, highli
     }
 }
 
-@Composable
-fun NumberBadge(text: String, color: Color, size: Int = 36) {
-    Box(
-        Modifier.size(size.dp).background(color.copy(alpha = 0.16f), RoundedCornerShape(12.dp)),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, color = color, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center) }
-}
-
-/** Small square-ish value tag, e.g. a load "+6.5 kg". */
-@Composable
-fun Tag(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant, emphasized: Boolean = false) {
-    Text(
-        text,
-        modifier = Modifier
-            .background(if (emphasized) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-            .padding(horizontal = 8.dp, vertical = 5.dp),
-        color = if (emphasized) MangoOrange else color,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        maxLines = 1,
-    )
-}
-
 /** Day tile used by the day strips (Meals): weekday, date, coloured dot. */
 @Composable
 fun DayTile(dow: String, num: String, selected: Boolean, dot: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -221,26 +172,7 @@ fun DayTile(dow: String, num: String, selected: Boolean, dot: Color, onClick: ()
     }
 }
 
-/** A row that reveals more detail on tap: keeps secondary information out of the way. */
-@Composable
-fun ExpandableRow(title: String, trailing: String? = null, initiallyOpen: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    var open by rememberSaveable { mutableStateOf(initiallyOpen) }
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().clickable { open = !open }.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            trailing?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(end = 8.dp)) }
-            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null, tint = Faint)
-        }
-        AnimatedVisibility(open) {
-            Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
-        }
-    }
-}
-
-/** Card grouping several [ExpandableRow]s separated by hairlines. */
+/** Card grouping several rows separated by hairlines. */
 @Composable
 fun GroupedCard(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)), content = content)

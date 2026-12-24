@@ -48,6 +48,7 @@ import com.mango.data.UserProfile
 import com.mango.domain.DailyTargets
 import com.mango.domain.KitchenPrep
 import com.mango.domain.MealPlanner
+import com.mango.domain.NutritionEngine
 import com.mango.domain.ShoppingItem
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -94,6 +95,23 @@ data class MealPlanState(
     val isGroceryDay: Boolean = false,
 )
 
+@Composable
+private fun EmptyProfile(onSetupProfile: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("Mango", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+        Text(
+            "Your meals and groceries planned for the week, without internet.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 12.dp),
+        )
+        PrimaryButton("Set up profile", onSetupProfile, icon = null)
+    }
+}
+
 /** Shared by the Meals and Grocery screens. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MealPlanViewModel(repo: Repository) : MangoViewModel(repo) {
@@ -119,7 +137,7 @@ class MealPlanViewModel(repo: Repository) : MangoViewModel(repo) {
                 meals = slots.filter { it.epochDay >= today }.groupBy { it.epochDay }.mapValues { (_, v) ->
                     v.sortedBy { it.mealType.ordinal }.map { PlannedMeal(it, byId[it.recipeId], batches[it.batchId].orEmpty()) }
                 },
-                targets = days.associateWith { repo.targetsFor(p, it) },
+                targets = days.associateWith { NutritionEngine.targets(p) },
                 shopping = shopping,
                 shoppingUntil = window.last,
                 isGroceryDay = java.time.LocalDate.ofEpochDay(today).dayOfWeek.value == p.groceryDay,

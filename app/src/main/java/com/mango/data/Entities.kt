@@ -17,14 +17,6 @@ enum class ActivityLevel(val multiplier: Double, val label: String) {
     ATHLETE(1.9, "Athlete – double sessions or physical job"),
 }
 
-enum class Goal(val label: String) {
-    BOULDERING("Bouldering"),
-    SPORT_CLIMBING("Sport Climbing"),
-    GENERAL_STRENGTH("General Strength"),
-}
-
-enum class ProgramMode { FIXED, EVERGREEN }
-
 enum class MealType(val label: String, val energyShare: Double) {
     BREAKFAST("Breakfast", 0.25),
     LUNCH("Lunch", 0.30),
@@ -35,38 +27,6 @@ enum class MealType(val label: String, val energyShare: Double) {
 enum class MealStatus { PLANNED, COOKED, SKIPPED }
 
 enum class FoodCategory { PRODUCE, PROTEIN, DAIRY, GRAIN, LEGUME, NUT_SEED, FAT_OIL, PANTRY, SPICE, OTHER }
-
-enum class ExerciseCategory(val label: String) {
-    FINGERBOARD("Fingerboard"),
-    CLIMBING("Climbing"),
-    PULL("Pull"),
-    PUSH("Push / Antagonist"),
-    CORE("Core"),
-    MOBILITY_LOWER("Lower-Body Mobility"),
-    MOBILITY_UPPER("Shoulder Health"),
-    BENCHMARK("Test"),
-}
-
-enum class Equipment(val label: String) {
-    FINGERBOARD("Hangboard / fingerboard"),
-    LIFTING_EDGE("No-hang lifting edge / block"),
-    BOULDER_WALL("Bouldering wall / board"),
-    ROPE_WALL("Rope / lead wall"),
-    CAMPUS_BOARD("Campus board"),
-    PULL_UP_BAR("Pull-up bar / hangboard jugs"),
-    RINGS("Gymnastic rings"),
-    DIP_BARS("Dip bars / parallettes"),
-    WEIGHTS("Weight belt / plates (weighted pull-ups, dips, hangs)"),
-    DUMBBELLS("Dumbbells / barbell (overhead press, wrist curls)"),
-    BENCH("Flat bench"),
-    RESISTANCE_BAND("Resistance bands"),
-    ;
-
-    companion object {
-        /** A typical climbing gym: everything except the niche no-hang edge. */
-        val DEFAULT: List<Equipment> = entries - LIFTING_EDGE
-    }
-}
 
 /** Kitchen appliances some recipes or prep methods need (the user ticks what they have). */
 enum class KitchenTool(val label: String) {
@@ -82,13 +42,6 @@ enum class WholeChickenMode(val label: String, val description: String) {
     ALWAYS("Always", "Buy a whole bird whenever chicken is on the menu – the rest goes in the freezer"),
 }
 
-/**
- * How a prescription's load is derived from the athlete's tested maxes. FINGER/PULL/DIP 1RM are percentages of
- * total system load (bodyweight + added); PRESS_1RM of the lifted weight; PULLUP_REPS / PUSHUP_REPS a share of
- * the max reps; FL_HOLD a share of the max front lever hold.
- */
-enum class LoadBasis { FINGER_1RM, PULL_1RM, DIP_1RM, PRESS_1RM, PULLUP_REPS, PUSHUP_REPS, FL_HOLD, BODYWEIGHT, RPE, NONE }
-
 @Serializable
 @Entity(tableName = "user_profile")
 data class UserProfile(
@@ -98,20 +51,10 @@ data class UserProfile(
     val weightKg: Double = 70.0,
     val sex: Sex = Sex.MALE,
     val activityLevel: ActivityLevel = ActivityLevel.MODERATE,
-    /** Added load (kg) at 1RM on a 20 mm edge; negative = assisted. */
-    val fingerMaxAddedKg: Double = 10.0,
-    /** Added load (kg) at weighted pull-up 1RM; negative = assisted. */
-    val pullUpMaxAddedKg: Double = 20.0,
     /** ISO day of week, 1 = Monday … 7 = Sunday. */
     val groceryDay: Int = 7,
-    val goal: Goal = Goal.BOULDERING,
     val dislikedIngredients: List<String> = emptyList(),
-    val programMode: ProgramMode = ProgramMode.EVERGREEN,
-    val programWeeks: Int = 12,
-    val programStartEpochDay: Long = 0,
     val southernHemisphere: Boolean = false,
-    /** Training equipment the athlete can access right now; the schedule adapts whenever it changes. */
-    val equipment: List<Equipment> = Equipment.DEFAULT,
     /** Number of different breakfasts rotated through a week. */
     val breakfastVariety: Int = 2,
     /** Spice-rack staples the user does NOT keep stocked (they then appear on shopping lists). */
@@ -133,6 +76,8 @@ data class UserProfile(
     val kitchen: List<KitchenTool> = emptyList(),
     /** Day a whole chicken was bought and still needs breaking down (0 = nothing to do). */
     val breakdownOn: Long = 0,
+    /** Protein target in g per kg of body weight, picked by the user within [com.mango.domain.NutritionEngine.PROTEIN_CHOICES]. */
+    val proteinPerKg: Double = 1.8,
 )
 
 /** Nutrients per 100 g. Values from USDA FoodData Central. */
@@ -253,35 +198,9 @@ data class MealSlot(
     val isLeftover: Boolean = false,
 )
 
-@Serializable
-@Entity(tableName = "exercises")
-data class Exercise(
-    @PrimaryKey val id: String,
-    val name: String,
-    val category: ExerciseCategory,
-    val description: String,
-    val cues: List<String> = emptyList(),
-    val sets: Int,
-    val reps: Int,
-    val workSec: Int = 0,
-    val repRestSec: Int = 0,
-    val setRestSec: Int = 0,
-    /** Fraction of total-system 1RM (bodyweight + added load). */
-    val intensity: Double? = null,
-    val loadBasis: LoadBasis = LoadBasis.NONE,
-    /** Equipment needed: every group must be satisfied by at least one item (e.g. [[BOULDER_WALL, ROPE_WALL]]). */
-    val requires: List<List<Equipment>> = emptyList(),
-    val source: String = "",
-) {
-    fun isAvailable(equipment: Collection<Equipment>): Boolean = requires.all { group -> group.any { it in equipment } }
-}
-
-@Serializable
-@Entity(tableName = "benchmarks")
-data class Benchmark(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val epochDay: Long,
-    val bodyWeightKg: Double,
-    /** Results of the tests done that day, by [com.mango.domain.MaxTest] key (kg added, kg, reps or seconds). */
-    val results: Map<String, Double> = emptyMap(),
-)
+/**
+ * What Mango 1 knew about climbing, kept aside when the training moved to its own app (Klimb): the climbing part of
+ * a Mango 1 backup, as JSON. Mango only stores it and writes it to a file on request.
+ */
+@Entity(tableName = "climbing_export")
+data class ClimbingExport(@PrimaryKey val id: Int = 1, val json: String)

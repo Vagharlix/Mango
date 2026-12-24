@@ -85,7 +85,7 @@ class WholeChickenTest {
     private fun plan(pantry: List<StockItem>, start: Long, kitchen: Set<KitchenTool> = emptySet()) =
         MealPlanner.plan(
             (start..start + 6).flatMap { d -> MealType.entries.map { d to it } },
-            PlanRequest(recipes, byName, pantry, start, emptyList(), kitchen = kitchen) { NutritionEngine.targets(profile, Phase.BASE) },
+            PlanRequest(recipes, byName, pantry, start, emptyList(), kitchen = kitchen) { NutritionEngine.targets(profile.copy(proteinPerKg = 1.6)) },
         )
 
     @Test fun theWeekIsBuiltAroundTheBird() {
@@ -159,6 +159,21 @@ class WholeChickenTest {
         // Nothing to do once the bird is broken down and the frame is in the pot.
         val later = KitchenPrep.tasks(today, lots.filter { it.id != 3L && it.id != 5L }, emptyMap(), 0, kg, emptySet()) { "tomorrow" }
         assertTrue(later.isEmpty())
+    }
+
+    /** The breakdown leaves one fillet out for a 200 g need: thawing another for the last 16 g would undo it. */
+    @Test fun aFewGramsShortDoNotThawAWholePiece() {
+        val f = byName
+        fun thawed(grams: Double): List<String> {
+            val demand = mapOf(WholeChicken.BREAST to listOf(today to grams))
+            val lots = WholeChicken.allocate(1, kg, today, demand).mapIndexed { i, l ->
+                KitchenPrep.PantryLot(i + 1L, f.getValue(l.food), l.grams, today + if (l.frozen) 270 else 2, l.frozen, today)
+            }
+            return KitchenPrep.tasks(today, lots, demand, today, kg, emptySet()) { "tomorrow" }
+                .filterIsInstance<KitchenPrep.Thaw>().flatMap { it.items }.map { it.label }
+        }
+        assertEquals(emptyList<String>(), thawed(200.0))
+        assertEquals(emptyList<String>(), thawed(300.0)) // both fillets stay in the fridge
     }
 
     @Test fun oneBirdFeedsSeveralMealsAcrossBothStrategies() {

@@ -58,16 +58,11 @@ import com.mango.MangoApp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.mango.data.ActivityLevel
-import com.mango.data.Equipment
-import com.mango.data.Goal
-import com.mango.data.ProgramMode
 import com.mango.data.Repository
 import com.mango.data.Sex
 import com.mango.data.UserProfile
 import com.mango.domain.DislikeSuggestions
 import com.mango.domain.NutritionEngine
-import com.mango.domain.Periodization
-import com.mango.domain.Phase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -94,26 +89,15 @@ class ProfileViewModel(repo: Repository) : MangoViewModel(repo) {
                 _draft.value = it
                 _isNew.value = false
             }
-            // Equipment is edited live from several screens; keep the draft in sync with what is stored.
             // A profile appearing from elsewhere (e.g. a restored backup) replaces the blank welcome draft.
             repo.profile.collect { stored ->
                 if (stored == null) return@collect
                 if (_isNew.value) {
                     _draft.value = stored
                     _isNew.value = false
-                } else {
-                    _draft.update { it.copy(equipment = stored.equipment) }
                 }
             }
         }
-    }
-
-    /** Equipment changes apply immediately (no need to press Save) once a profile exists. */
-    fun toggleEquipment(e: Equipment) {
-        val current = _draft.value.equipment
-        val next = if (e in current) current - e else current + e
-        update { it.copy(equipment = next) }
-        if (!_isNew.value) launchSafe { repo.updateEquipment(next) }
     }
 
     fun update(transform: (UserProfile) -> UserProfile) {
@@ -129,22 +113,17 @@ class ProfileViewModel(repo: Repository) : MangoViewModel(repo) {
         repo.saveProfile(p)
         _draft.value = repo.profile.first() ?: p
         _isNew.value = false
-        toast(if (created) "Profile created – your plan is ready" else "Saved – training and meals updated")
+        toast(if (created) "Profile created – your menu is ready" else "Saved – meals updated")
         onDone()
-    }
-
-    fun restartProgram() {
-        update { it.copy(programStartEpochDay = repo.today()) }
-        save()
     }
 }
 
-data class OptionsState(val profile: UserProfile? = null, val staplesKept: Int = 0)
+data class OptionsState(val profile: UserProfile? = null, val staplesKept: Int = 0, val climbingData: Boolean = false)
 
 /** Options home: summaries plus the settings that are a single tap (grocery day, seasons). */
 class OptionsViewModel(repo: Repository) : MangoViewModel(repo) {
-    val state = combine(repo.profile, repo.foods) { p, foods ->
-        OptionsState(p, if (p == null) 0 else repo.keptStaples(foods, p).size)
+    val state = combine(repo.profile, repo.foods, repo.climbingExport) { p, foods, climbing ->
+        OptionsState(p, if (p == null) 0 else repo.keptStaples(foods, p).size, climbing != null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OptionsState())
 
     fun quickSave(transform: (UserProfile) -> UserProfile) = launchSafe {
@@ -158,13 +137,13 @@ class OptionsViewModel(repo: Repository) : MangoViewModel(repo) {
 @Composable
 fun OptionsScreen(
     onOpenBody: () -> Unit,
-    onOpenTraining: () -> Unit,
     onOpenFoodPrefs: () -> Unit,
     onOpenDislikes: () -> Unit,
     onOpenStaples: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenKitchen: () -> Unit,
+    onOpenKlimb: () -> Unit,
 ) {
     val vm = mangoViewModel { OptionsViewModel(it) }
     val backup by (LocalContext.current.applicationContext as MangoApp).backups.status.collectAsStateWithLifecycle()
@@ -200,13 +179,6 @@ fun OptionsScreen(
         }
         if (p != null) {
             item {
-                OptionsSection("Training") {
-                    OptionRow("Training plan", (if (p.programMode == ProgramMode.EVERGREEN) "Evergreen 16-week cycle" else "${p.programWeeks}-week program") + " · ${p.goal.label}", MangoOrange, first = true, onClick = onOpenTraining)
-                    OptionRow("Equipment", "${p.equipment.size} items · change any time", MangoOrange, onClick = onOpenTraining)
-                    OptionRow("Strength baseline", "20 mm edge ${signedKg(p.fingerMaxAddedKg)} · pull-up ${signedKg(p.pullUpMaxAddedKg)}", MangoOrange, onClick = onOpenTraining)
-                }
-            }
-            item {
                 OptionsSection("Food") {
                     val prefs = buildList {
                         add("${p.breakfastVariety} breakfasts")
@@ -240,7 +212,8 @@ fun OptionsScreen(
                         if (backup.error != null) Danger else Sky,
                         onClick = onOpenBackup,
                     )
-                    OptionRow("About & sources", "Science references · version 1.0", Sky, onClick = onOpenAbout)
+                    if (s.climbingData) OptionRow("Climbing moved to Klimb", "Take your climbing settings and test results there", Sky, onClick = onOpenKlimb)
+                    OptionRow("About & sources", "Science references · version ${appVersion()}", Sky, onClick = onOpenAbout)
                 }
             }
         }
@@ -279,8 +252,6 @@ fun OptionsScreen(
         )
     }
 }
-
-private fun signedKg(v: Double) = (if (v >= 0) "+" else "") + v.fmt(1).removeSuffix(".0") + " kg"
 
 @Composable
 private fun OptionsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
@@ -341,6 +312,7 @@ private fun SettingsPage(
 
 // ============================ Body & targets ============================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BodyScreen(onBack: () -> Unit, onRestore: () -> Unit = {}) {
     val vm = mangoViewModel { ProfileViewModel(it) }
@@ -355,8 +327,7 @@ fun BodyScreen(onBack: () -> Unit, onRestore: () -> Unit = {}) {
     ) {
         if (isNew) {
             Text(
-                "Your training block and meal plan are generated from these numbers, entirely on this device. " +
-                    "Fine-tune training, equipment and food afterwards in Options.",
+                "Your meals are planned from these numbers, entirely on this device. Fine-tune food and kitchen afterwards in Options.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             TextButton(onClick = onRestore) { Text("Used Mango before? Restore a backup instead") }
@@ -378,10 +349,15 @@ fun BodyScreen(onBack: () -> Unit, onRestore: () -> Unit = {}) {
         }
         Dropdown("Activity level", p.activityLevel.label, ActivityLevel.entries.map { it to it.label }) { a -> vm.update { it.copy(activityLevel = a) } }
 
-        val today = remember { java.time.LocalDate.now().toEpochDay() }
-        val phase = if (isNew) Phase.BASE else Periodization.phaseOn(p, today)
-        val t = NutritionEngine.targets(p, phase)
-        SectionLabel("Daily targets · ${phase.label}", Modifier.padding(top = 8.dp))
+        SectionLabel("Protein target", Modifier.padding(top = 8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            NutritionEngine.PROTEIN_CHOICES.forEach { (perKg, label) ->
+                FilterChip(selected = p.proteinPerKg == perKg, onClick = { vm.update { it.copy(proteinPerKg = perKg) } }, label = { Text("${perKg.fmt(1)} g/kg · $label") })
+            }
+        }
+
+        val t = NutritionEngine.targets(p)
+        SectionLabel("Daily targets", Modifier.padding(top = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile("Energy", "${t.kcal.fmt()} kcal", Modifier.weight(1f), highlight = true)
             StatTile("Protein", "${t.proteinG.fmt()} g", Modifier.weight(1f))
@@ -391,61 +367,12 @@ fun BodyScreen(onBack: () -> Unit, onRestore: () -> Unit = {}) {
             StatTile("Fat", "${t.fatG.fmt()} g", Modifier.weight(1f))
         }
         Text(
-            "BMR (Mifflin-St Jeor) ${NutritionEngine.bmr(p).fmt()} kcal × activity ${p.activityLevel.multiplier}. Protein ${t.proteinPerKg.fmt(1)} g/kg for this phase. " +
+            "BMR (Mifflin-St Jeor) ${NutritionEngine.bmr(p).fmt()} kcal × activity ${p.activityLevel.multiplier}. Protein ${p.proteinPerKg.fmt(1)} g/kg. " +
                 "Fibre ≥ ${t.fiberG.fmt()} g · vitamin C ≥ ${t.vitaminCMg.fmt()} mg · omega-3 ≥ ${t.omega3G.fmt(1)} g.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
             "Tendon health: protein spread across meals from whole foods rich in glycine and proline, with vitamin C from seasonal produce. No supplements needed.",
-            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-// ============================ Training ============================
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun TrainingSettingsScreen(onBack: () -> Unit) {
-    val vm = mangoViewModel { ProfileViewModel(it) }
-    val p by vm.draft.collectAsStateWithLifecycle()
-    SettingsPage(title = "Training", vm = vm, onBack = onBack, onSave = { vm.save(onBack) }) {
-        SectionLabel("Goal")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Goal.entries.forEach { g -> FilterChip(selected = p.goal == g, onClick = { vm.update { it.copy(goal = g) } }, label = { Text(g.label) }) }
-        }
-
-        SectionLabel("Program", Modifier.padding(top = 4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = p.programMode == ProgramMode.EVERGREEN, onClick = { vm.update { it.copy(programMode = ProgramMode.EVERGREEN) } }, label = { Text("Evergreen") })
-            FilterChip(selected = p.programMode == ProgramMode.FIXED, onClick = { vm.update { it.copy(programMode = ProgramMode.FIXED) } }, label = { Text("Fixed length") })
-        }
-        if (p.programMode == ProgramMode.FIXED) {
-            NumberField("Program length", p.programWeeks.toDouble(), { v -> vm.update { it.copy(programWeeks = v.toInt()) } }, suffix = "weeks")
-            Text(
-                Periodization.allocateWeeks(p.programWeeks).entries.joinToString(" · ") { "${it.key.label}: ${it.value} wk" },
-                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            Text("Endless 16-week cycle: Base → Max Strength → Power → Peak.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        TextButton(onClick = vm::restartProgram) { Text("Restart program from today") }
-
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-            SectionLabel("Equipment", Modifier.weight(1f))
-            Text("Saved instantly", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        EquipmentPicker(p.equipment, vm::toggleEquipment)
-        Text("Missing equipment is replaced by the closest evidence-based alternative.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-        SectionLabel("Strength baseline (1RM, added kg)", Modifier.padding(top = 4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField("20 mm edge", p.fingerMaxAddedKg, { v -> vm.update { it.copy(fingerMaxAddedKg = v) } }, Modifier.weight(1f), allowNegative = true, suffix = "kg")
-            NumberField("Pull-up", p.pullUpMaxAddedKg, { v -> vm.update { it.copy(pullUpMaxAddedKg = v) } }, Modifier.weight(1f), allowNegative = true, suffix = "kg")
-        }
-        Text(
-            "Starting estimates – negative = assisted. Loads are a % of total system load (bodyweight + added). " +
-                "Test days at the end of every deload week (and in week 1 for anything never tested) measure these plus dips, press, push-ups, pull-ups and the front lever; the program adapts from the next day.",
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -506,6 +433,12 @@ fun DislikesScreen(onBack: () -> Unit) {
 // ============================ About & sources ============================
 
 @Composable
+private fun appVersion(): String {
+    val context = LocalContext.current
+    return remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
+}
+
+@Composable
 fun AboutScreen(onBack: () -> Unit) {
     val sources = listOf(
         "Energy" to "Mifflin MD, St Jeor ST et al. (1990) Am J Clin Nutr 51:241 – BMR equation; activity factors from McArdle, Katch & Katch.",
@@ -516,15 +449,12 @@ fun AboutScreen(onBack: () -> Unit) {
         "Leftovers" to "USDA Food Safety: cooked leftovers keep 3-4 days refrigerated.",
         "Fridge & freezer" to "FoodSafety.gov cold storage chart: raw poultry and mince 1-2 days in the fridge, poultry pieces 9 months frozen, soups & stocks 3-4 days / 2-3 months; freezer times are for quality (safe indefinitely at -18 °C). Cook poultry to 74 °C.",
         "Whole chicken" to "Yields: Univ. of Wisconsin Extension (Bird Breakdown) and broiler carcass studies; 10-piece breakdown and frame stocks after Andy Cooks (andy-cooks.com); stock ratio after Serious Eats testing.",
-        "Deload & taper" to "Pritchard et al. (2015) Strength Cond J 37:72; Bosquet et al. (2007) Med Sci Sports Exerc 39:1358; Magnusson, Langberg & Kjaer (2010) Nat Rev Rheumatol 6:262.",
-        "Finger training" to "López-Rivera & González-Badillo (2012) Sports Technology 5:100; Medernach et al. (2015) J Strength Cond Res 29:3093; Lattice Training; Hörst, Training for Climbing (2016).",
-        "Strength & mobility" to "ACSM Progression Models in Resistance Training (2009); Vagy, Climb Injury-Free (2016); Kurz, Stretching Scientifically (2003).",
     )
     LazyColumn(contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { BackHeader("About & sources", onBack) }
         item {
             Text(
-                "Mango 1.0 · works fully offline · no account, no AI service, no tracking. Every calculation runs on this device.",
+                "Mango ${appVersion()} · works fully offline · no account, no AI service, no tracking. Every calculation runs on this device.",
                 fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -543,16 +473,6 @@ fun AboutScreen(onBack: () -> Unit) {
 }
 
 // ============================ Shared pickers ============================
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun EquipmentPicker(selected: List<Equipment>, onToggle: (Equipment) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Equipment.entries.forEach { e ->
-            FilterChip(selected = e in selected, onClick = { onToggle(e) }, label = { Text(e.label) })
-        }
-    }
-}
 
 @Composable
 fun <T> Dropdown(label: String, current: String, options: List<Pair<T, String>>, onSelect: (T) -> Unit) {

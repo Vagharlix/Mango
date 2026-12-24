@@ -3,12 +3,10 @@ package com.mango.data
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import com.mango.domain.DailyTargets
 import com.mango.domain.FoodMatcher
 import com.mango.domain.FoodPreferences
 import com.mango.domain.MealPlanner
 import com.mango.domain.NutritionEngine
-import com.mango.domain.Periodization
 import com.mango.domain.PlanRequest
 import com.mango.domain.ShoppingItem
 import com.mango.domain.StockItem
@@ -57,8 +55,8 @@ class Repository(private val context: Context, private val db: MangoDatabase) {
     val profile: Flow<UserProfile?> = profileDao.observe()
     val foods: Flow<List<Food>> = foodDao.observeAll()
     val recipes: Flow<List<Recipe>> = recipeDao.observeAll()
-    val exercises: Flow<List<Exercise>> = db.exerciseDao().observeAll()
-    val benchmarks: Flow<List<Benchmark>> = db.benchmarkDao().observeAll()
+    /** Climbing data left by Mango 1, waiting to be exported to Klimb; null once it is gone. */
+    val climbingExport: Flow<ClimbingExport?> = db.climbingExportDao().observe()
     val pantry: Flow<List<PantryEntry>> = combine(pantryDao.observeAll(), foods) { items, fs ->
         val byId = fs.associateBy { it.id }
         items.mapNotNull { item -> byId[item.foodId]?.let { PantryEntry(item, it) } }
@@ -67,8 +65,6 @@ class Repository(private val context: Context, private val db: MangoDatabase) {
     fun today(): Long = LocalDate.now().toEpochDay()
 
     fun slots(from: Long, to: Long): Flow<List<MealSlot>> = mealDao.observeRange(from, to)
-
-    fun targetsFor(p: UserProfile, day: Long): DailyTargets = NutritionEngine.targets(p, Periodization.phaseOn(p, day))
 
     /** Days covered by the next shopping trip: today until the day before the next grocery day. */
     fun shoppingWindow(p: UserProfile, today: Long = today()): LongRange {
@@ -82,9 +78,6 @@ class Repository(private val context: Context, private val db: MangoDatabase) {
     suspend fun seedIfNeeded() = withContext(Dispatchers.IO) {
         try {
             syncSeedFoods()
-            // Exercises are read-only reference data: refresh on every start so asset updates (new protocols,
-            // equipment requirements) reach existing installs.
-            db.exerciseDao().insertAll(readAsset<List<Exercise>>("exercises.json"))
             syncSeedRecipes()
             seeded.complete(Unit)
         } catch (e: Exception) {
@@ -126,14 +119,13 @@ class Repository(private val context: Context, private val db: MangoDatabase) {
     private inline fun <reified T> readAsset(name: String): T =
         context.assets.open(name).bufferedReader().use { json.decodeFromString<T>(it.readText()) }
 
-    // ---------------- Profile & training ----------------
+    // ---------------- Profile ----------------
 
     suspend fun saveProfile(p: UserProfile) {
         val clean = p.copy(
-            programStartEpochDay = if (p.programStartEpochDay == 0L) today() else p.programStartEpochDay,
             dislikedIngredients = p.dislikedIngredients.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct(),
-            programWeeks = p.programWeeks.coerceIn(4, 52),
             breakfastVariety = p.breakfastVariety.coerceIn(2, 7),
+            proteinPerKg = p.proteinPerKg.coerceIn(1.6, 2.2),
         )
         val previous = profileDao.get()
         profileDao.upsert(clean)
@@ -141,24 +133,8 @@ class Repository(private val context: Context, private val db: MangoDatabase) {
         if (previous != null && previous.breakfastVariety != clean.breakfastVariety) regenerateWeek() else ensureWeekPlan()
     }
 
-    /** Equipment can change at any time (gym, home, travel); the schedule is derived from it on the fly. */
-    suspend fun updateEquipment(equipment: Collection<Equipment>) {
-        val p = profileDao.get() ?: throw IllegalStateException("Create your profile first")
-        profileDao.upsert(p.copy(equipment = Equipment.entries.filter { it in equipment }))
-    }
-
-    /** Test-day results (by test key); the program adapts from tomorrow. Same-day entries are merged. */
-    suspend fun addBenchmark(results: Map<String, Double>) {
-        val p = profileDao.get() ?: throw IllegalStateException("Create your profile first")
-        require(results.isNotEmpty()) { "Enter at least one result" }
-        val today = today()
-        val sameDay = db.benchmarkDao().getAll().lastOrNull { it.epochDay == today }
-        if (sameDay != null) {
-            db.benchmarkDao().update(sameDay.copy(results = sameDay.results + results, bodyWeightKg = p.weightKg))
-        } else {
-            db.benchmarkDao().insert(Benchmark(epochDay = today, bodyWeightKg = p.weightKg, results = results))
-        }
-    }
+    /** Forgets the climbing data of Mango 1, once it is safe in Klimb. */
+    suspend fun deleteClimbingExport() = db.climbingExportDao().clear()
 
     // ---------------- Meal planning ----------------
 
@@ -301,7 +277,7 @@ class Repository(private val context: Context, private val db: MangoDatabase) {
             existing = existing,
             exclude = exclude,
             kitchen = p.kitchen.toSet(),
-            targetsFor = { targetsFor(p, it) },
+            targetsFor = { NutritionEngine.targets(p) },
         )
         mealDao.upsertAll(planWithBird(p, toFill, req, existing, recipes, byName))
         consolidateLocked(p)
@@ -620,7 +596,7 @@ class Repository(private val context: Context, private val db: MangoDatabase) {
         val p = profileDao.get() ?: return
         val replanned = mealDao.getRange(today(), today() + 13)
             .filter { it.status == MealStatus.PLANNED && it.recipeId in changed }
-            .map { it.copy(portions = MealPlanner.portionsFor(changed.getValue(it.recipeId), it.mealType, targetsFor(p, it.epochDay))) }
+            .map { it.copy(portions = MealPlanner.portionsFor(changed.getValue(it.recipeId), it.mealType, NutritionEngine.targets(p))) }
         if (replanned.isNotEmpty()) mealDao.upsertAll(replanned)
     }
 
@@ -633,7 +609,7 @@ class Repository(private val context: Context, private val db: MangoDatabase) {
 
     /** Every table that a backup captures; emits whenever any of them changes (drives the auto-save file). */
     val backupChanges: Flow<Unit> = combine(
-        profile, foods, recipes, pantryDao.observeAll(), benchmarks, mealDao.observeRange(Long.MIN_VALUE, Long.MAX_VALUE),
+        profile, foods, recipes, pantryDao.observeAll(), climbingExport, mealDao.observeRange(Long.MIN_VALUE, Long.MAX_VALUE),
     ) { _ -> Unit }
 
     suspend fun createBackup(): MangoBackup = withContext(Dispatchers.IO) {
@@ -644,7 +620,7 @@ class Repository(private val context: Context, private val db: MangoDatabase) {
             recipes = recipeDao.getAll(),
             pantry = pantryDao.getAll(),
             barcodes = db.barcodeDao().getAll(),
-            benchmarks = db.benchmarkDao().getAll(),
+            climbing = db.climbingExportDao().get()?.json,
             meals = mealDao.getAll(),
             appVersion = appVersion(),
             createdAt = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")),
@@ -659,7 +635,7 @@ class Repository(private val context: Context, private val db: MangoDatabase) {
 
     /**
      * Replaces the user's data with a backup. Bundled catalog data stays; the backup's own foods, custom and
-     * edited recipes, removed recipes, pantry, barcodes, benchmarks, meal plan and profile are restored.
+     * edited recipes, removed recipes, pantry, barcodes, meal plan and profile are restored.
      */
     suspend fun restore(b: MangoBackup) = withContext(Dispatchers.IO) {
         seeded.await()
@@ -701,8 +677,7 @@ class Repository(private val context: Context, private val db: MangoDatabase) {
                     foodByName[p.food]?.let { PantryItem(foodId = it.id, grams = p.grams, expiresOnEpochDay = p.expiresOnEpochDay, addedOnEpochDay = p.addedOnEpochDay, frozen = p.frozen) }
                 })
                 b.barcodes.forEach { bc -> foodByName[bc.food]?.let { db.barcodeDao().upsert(BarcodeProduct(bc.barcode, bc.productName, it.id)) } }
-                db.benchmarkDao().clear()
-                db.benchmarkDao().insertAll(b.benchmarks.map { it.copy(id = 0) })
+                BackupCodec.climbingJson(b)?.let { db.climbingExportDao().upsert(ClimbingExport(json = it)) }
                 mealDao.upsertAll(BackupCodec.restoredMeals(b, resolve))
                 BackupCodec.restoredProfile(b, resolve)?.let { profileDao.upsert(it) }
             }

@@ -1,6 +1,7 @@
 package com.mango.data
 
 import android.content.Context
+import android.database.Cursor
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
@@ -18,6 +19,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.time.LocalDate
 
 @Dao
 interface ProfileDao {
@@ -146,33 +152,18 @@ interface MealSlotDao {
 }
 
 @Dao
-interface ExerciseDao {
-    @Query("SELECT * FROM exercises")
-    fun observeAll(): Flow<List<Exercise>>
+interface ClimbingExportDao {
+    @Query("SELECT * FROM climbing_export WHERE id = 1")
+    fun observe(): Flow<ClimbingExport?>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(exercises: List<Exercise>)
-}
+    @Query("SELECT * FROM climbing_export WHERE id = 1")
+    suspend fun get(): ClimbingExport?
 
-@Dao
-interface BenchmarkDao {
-    @Query("SELECT * FROM benchmarks ORDER BY epochDay")
-    fun observeAll(): Flow<List<Benchmark>>
+    @Upsert
+    suspend fun upsert(export: ClimbingExport)
 
-    @Query("SELECT * FROM benchmarks ORDER BY epochDay")
-    suspend fun getAll(): List<Benchmark>
-
-    @Update
-    suspend fun update(benchmark: Benchmark)
-
-    @Query("DELETE FROM benchmarks")
+    @Query("DELETE FROM climbing_export")
     suspend fun clear()
-
-    @Insert
-    suspend fun insertAll(benchmarks: List<Benchmark>)
-
-    @Insert
-    suspend fun insert(benchmark: Benchmark)
 }
 
 class Converters {
@@ -182,16 +173,10 @@ class Converters {
     @TypeConverter fun toStrings(v: String): List<String> = json.decodeFromString(v)
     @TypeConverter fun fromInts(v: List<Int>): String = json.encodeToString(v)
     @TypeConverter fun toInts(v: String): List<Int> = json.decodeFromString(v)
-    @TypeConverter fun fromEquipment(v: List<Equipment>): String = json.encodeToString(v)
-    @TypeConverter fun toEquipment(v: String): List<Equipment> = json.decodeFromString(v)
-    @TypeConverter fun fromRequirements(v: List<List<Equipment>>): String = json.encodeToString(v)
-    @TypeConverter fun toRequirements(v: String): List<List<Equipment>> = json.decodeFromString(v)
     @TypeConverter fun fromLongs(v: List<Long>): String = json.encodeToString(v)
     @TypeConverter fun toLongs(v: String): List<Long> = json.decodeFromString(v)
     @TypeConverter fun fromSwaps(v: Map<String, String>): String = json.encodeToString(v)
     @TypeConverter fun toSwaps(v: String): Map<String, String> = json.decodeFromString(v)
-    @TypeConverter fun fromResults(v: Map<String, Double>): String = json.encodeToString(v)
-    @TypeConverter fun toResults(v: String): Map<String, Double> = json.decodeFromString(v)
     @TypeConverter fun fromTools(v: List<KitchenTool>): String = json.encodeToString(v)
     @TypeConverter fun toTools(v: String): List<KitchenTool> = json.decodeFromString(v)
     @TypeConverter fun fromIngredients(v: List<RecipeIngredient>): String = json.encodeToString(v)
@@ -201,9 +186,9 @@ class Converters {
 @Database(
     entities = [
         UserProfile::class, Food::class, BarcodeProduct::class, PantryItem::class,
-        Recipe::class, MealSlot::class, Exercise::class, Benchmark::class,
+        Recipe::class, MealSlot::class, ClimbingExport::class,
     ],
-    version = 8,
+    version = 11,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -214,14 +199,18 @@ abstract class MangoDatabase : RoomDatabase() {
     abstract fun pantryDao(): PantryDao
     abstract fun recipeDao(): RecipeDao
     abstract fun mealSlotDao(): MealSlotDao
-    abstract fun exerciseDao(): ExerciseDao
-    abstract fun benchmarkDao(): BenchmarkDao
+    abstract fun climbingExportDao(): ClimbingExportDao
 
     companion object {
+        /** What "a typical climbing gym" meant when equipment was added; the training itself now lives in Klimb. */
+        private val CLIMBING_GYM_V2 = listOf(
+            "FINGERBOARD", "BOULDER_WALL", "ROPE_WALL", "CAMPUS_BOARD", "PULL_UP_BAR", "RINGS", "DIP_BARS", "WEIGHTS", "BENCH", "RESISTANCE_BAND",
+        )
+
         /** v2 adds training equipment; existing users keep the full default set so their schedule is unchanged. */
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                val defaults = Json.encodeToString(Equipment.DEFAULT).replace("'", "''")
+                val defaults = CLIMBING_GYM_V2.joinToString(",", "[", "]") { "\"$it\"" }
                 db.execSQL("ALTER TABLE user_profile ADD COLUMN equipment TEXT NOT NULL DEFAULT '$defaults'")
                 db.execSQL("ALTER TABLE exercises ADD COLUMN requires TEXT NOT NULL DEFAULT '[]'")
             }
@@ -299,9 +288,92 @@ abstract class MangoDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v9: climbing settings (sessions per week, bouldering and/or routes, grades, weak points) and untimed
+         * exercise blocks with steps. Route-focused profiles keep routes.
+         */
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN climbingDays INTEGER NOT NULL DEFAULT 3")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN disciplines TEXT NOT NULL DEFAULT '[\"BOULDER\"]'")
+                db.execSQL("UPDATE user_profile SET disciplines = '[\"ROUTES\"]' WHERE goal = 'SPORT_CLIMBING'")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN boulderMax TEXT NOT NULL DEFAULT '6B+'")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN boulderFlash TEXT NOT NULL DEFAULT '6A+'")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN routeMax TEXT NOT NULL DEFAULT '6c'")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN routeOnsight TEXT NOT NULL DEFAULT '6b'")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN weakPoints TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN weakPointsCheckedOn INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN weakPointsEveryWeeks INTEGER NOT NULL DEFAULT 4")
+                db.execSQL("ALTER TABLE exercises ADD COLUMN minutes INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE exercises ADD COLUMN steps TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
+        /** v10: the gym's own boulder scale (colours) and the athlete's levels on it. */
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN gymScale TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN gymMax TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN gymFlash TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        /**
+         * v11: climbing left for its own app, Klimb. Its settings and test results are set aside as a Mango 1 backup
+         * (the format Klimb reads) before their columns and tables go; the exercise library is just dropped.
+         */
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE climbing_export (id INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY(id))")
+                climbingBackup(db)?.let { db.execSQL("INSERT INTO climbing_export (id, json) VALUES (1, ?)", arrayOf(it)) }
+                db.execSQL("DROP TABLE exercises")
+                db.execSQL("DROP TABLE benchmarks")
+                // SQLite on older phones can't drop columns: the profile is copied into a table without them.
+                db.execSQL(PROFILE_V11.replace("CREATE TABLE `user_profile`", "CREATE TABLE `user_profile_new`"))
+                db.execSQL("INSERT INTO user_profile_new ($KEPT_COLUMNS, proteinPerKg) SELECT $KEPT_COLUMNS, 1.8 FROM user_profile")
+                db.execSQL("DROP TABLE user_profile")
+                db.execSQL("ALTER TABLE user_profile_new RENAME TO user_profile")
+            }
+        }
+
+        /** Every column of the profile and every test day, written as a Mango 1.2 backup; null when no profile exists. */
+        private fun climbingBackup(db: SupportSQLiteDatabase): String? {
+            val lists = setOf("equipment", "disciplines", "weakPoints", "gymScale")
+            fun Cursor.value(i: Int): JsonElement = when {
+                getColumnName(i) in lists || getColumnName(i) == "results" -> Json.parseToJsonElement(getString(i))
+                getType(i) == Cursor.FIELD_TYPE_INTEGER -> JsonPrimitive(getLong(i))
+                getType(i) == Cursor.FIELD_TYPE_FLOAT -> JsonPrimitive(getDouble(i))
+                else -> JsonPrimitive(getString(i))
+            }
+            fun rows(sql: String): List<JsonObject> = db.query(sql).use { c ->
+                buildList { while (c.moveToNext()) add(JsonObject((0 until c.columnCount).associate { c.getColumnName(it) to c.value(it) })) }
+            }
+            val profile = rows("SELECT $CLIMBING_COLUMNS FROM user_profile WHERE id = 1").firstOrNull() ?: return null
+            val backup = mapOf(
+                "app" to JsonPrimitive("Mango"),
+                "format" to JsonPrimitive(3),
+                "createdAt" to JsonPrimitive(LocalDate.now().toString()),
+                "profile" to profile,
+                "benchmarks" to JsonArray(rows("SELECT * FROM benchmarks ORDER BY epochDay")),
+            )
+            return JsonObject(backup).toString()
+        }
+
+        private const val CLIMBING_COLUMNS = "weightKg, fingerMaxAddedKg, pullUpMaxAddedKg, goal, programMode, programWeeks, programStartEpochDay, " +
+            "equipment, climbingDays, disciplines, boulderMax, boulderFlash, routeMax, routeOnsight, weakPoints, weakPointsCheckedOn, " +
+            "weakPointsEveryWeeks, gymScale, gymMax, gymFlash"
+        private const val KEPT_COLUMNS = "id, age, heightCm, weightKg, sex, activityLevel, groceryDay, dislikedIngredients, southernHemisphere, breakfastVariety, " +
+            "stapleOptOut, breakfastPicks, carbOff, proteinOff, manualSwaps, manualSwapsUntil, wholeChicken, chickenKg, kitchen, breakdownOn"
+        private const val PROFILE_V11 = "CREATE TABLE `user_profile` (`id` INTEGER NOT NULL, `age` INTEGER NOT NULL, `heightCm` REAL NOT NULL, `weightKg` REAL NOT NULL, " +
+            "`sex` TEXT NOT NULL, `activityLevel` TEXT NOT NULL, `groceryDay` INTEGER NOT NULL, `dislikedIngredients` TEXT NOT NULL, " +
+            "`southernHemisphere` INTEGER NOT NULL, `breakfastVariety` INTEGER NOT NULL, `stapleOptOut` TEXT NOT NULL, " +
+            "`breakfastPicks` TEXT NOT NULL, `carbOff` TEXT NOT NULL, `proteinOff` TEXT NOT NULL, `manualSwaps` TEXT NOT NULL, " +
+            "`manualSwapsUntil` INTEGER NOT NULL, `wholeChicken` TEXT NOT NULL, `chickenKg` REAL NOT NULL, `kitchen` TEXT NOT NULL, " +
+            "`breakdownOn` INTEGER NOT NULL, `proteinPerKg` REAL NOT NULL, PRIMARY KEY(`id`))"
+
         fun create(context: Context): MangoDatabase =
             Room.databaseBuilder(context, MangoDatabase::class.java, "mango.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                 .fallbackToDestructiveMigration()
                 .build()
     }

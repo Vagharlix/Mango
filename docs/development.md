@@ -4,20 +4,16 @@
 
 ```
 app/src/main/
-├── assets/                foods.json (178 foods, USDA values) · recipes.json (163 recipes) · exercises.json (54 protocols and tests)
-├── res/raw/               beep_short.wav · beep_long.wav (SoundPool)
+├── assets/                foods.json (178 foods, USDA values) · recipes.json (163 recipes)
 └── java/com/mango/
     ├── MangoApp.kt        Application: creates the DB and repository, seeds assets
     ├── MainActivity.kt
-    ├── data/              Room entities, DAOs, database, Repository, Open Food Facts client
+    ├── data/              Room entities, DAOs, database, Repository, backups, Open Food Facts client
     ├── domain/            Pure Kotlin engines, no Android imports, unit-tested
     │   ├── Nutrition.kt       Mifflin-St Jeor, TDEE, ISSN/ACSM macro and micronutrient targets
-    │   ├── Periodization.kt   Phase allocation, deloads, test days, load calculation, timer intervals
-    │   ├── MaxTests.kt        Max tests, Epley 1RM estimates, latest maxes per day
     │   ├── MealPlanner.kt     Dislike filter, recipe scoring, anti-repetition, shopping list, FEFO deduction
     │   ├── WholeChicken.kt    Whole-bird planning, fridge/freezer allocation, kitchen prep tasks
     │   └── FoodPreferences.kt Carb and protein choices, substitutions
-    ├── timer/             WorkoutTimerService (foreground service, wake lock, SoundPool, haptics)
     └── ui/                Compose screens, each with its ViewModel in the same file
 ```
 
@@ -30,7 +26,7 @@ app/src/main/
 
 Requires JDK 17+ and the Android SDK (platform 35).
 
-The unit tests cover the pure Kotlin engines in `domain/` (planning, nutrition, periodization, max tests, whole chicken) and the backup format. Every push builds a debug APK on GitHub Actions (`.github/workflows/android.yml`).
+The unit tests cover the pure Kotlin engines in `domain/` (planning, nutrition, whole chicken), the backup format and the update of a Mango 1.2 database (`MigrationTest`, on its real schema). Every push builds a debug APK on GitHub Actions (`.github/workflows/android.yml`).
 
 ## Releases
 
@@ -46,4 +42,8 @@ A pushed `v*` tag, or a manual run from the Actions tab, publishes a release the
 
 ## Backup format
 
-Options → Backup & restore writes everything the user created or changed to a JSON file they choose (profile and options, custom/edited/removed recipes, own foods, pantry, barcodes, benchmarks, meal plan). Bundled data isn't included. Ids are cross-referenced by name so a backup restores on a fresh install. With auto-save on, one chosen file is rewritten a few seconds after every change. Restoring keeps the previous data aside so it can be undone.
+Options → Backup & restore writes everything the user created or changed to a JSON file they choose (profile and options, custom/edited/removed recipes, own foods, pantry, barcodes, meal plan). Bundled data isn't included. Ids are cross-referenced by name so a backup restores on a fresh install. With auto-save on, one chosen file is rewritten a few seconds after every change. Restoring keeps the previous data aside so it can be undone.
+
+## Climbing data of Mango 1
+
+Climbing training moved to its own app, [Klimb](https://github.com/Vagharlix/Klimb), with Mango 2.0. Database version 11 sets the climbing settings and test results aside in the table `climbing_export`, as JSON in the shape of a Mango 1 backup (format 3), which Klimb reads. Options → Climbing moved to Klimb writes that JSON to a file, then can delete it. Backups (format 4) carry it in the field `climbing`.

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -53,6 +54,9 @@ class Backups(private val context: Context, private val repo: Repository) {
 
     /** Writes a backup to a file the user just picked ("Save backup file…"). */
     suspend fun saveTo(uri: Uri) = write(uri, BackupCodec.encode(repo.createBackup()))
+
+    /** Writes the climbing data of Mango 1 to a file the user just picked, for Klimb to restore. */
+    suspend fun saveClimbingTo(uri: Uri) = write(uri, repo.climbingExport.first()?.json ?: throw IllegalStateException("There is no climbing data left in Mango."))
 
     /** Turns auto-save on with a file created by the user, and writes it immediately. */
     suspend fun enableAutoSave(uri: Uri, displayName: String) {

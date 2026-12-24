@@ -1,28 +1,23 @@
 ## Install
 
-Download **Mango-v1.0.0.apk** below and open it on your phone (allow installing unknown apps if Android asks). Android 8.0 or newer.
+Download **Mango-v2.0.0.apk** below and install it over your current Mango: your data stays. New install: open the APK on your phone (allow installing unknown apps if Android asks). Android 8.0 or newer.
 
-To update later, install the new APK over this one: your data stays.
+## Mango 2.0 – all about food
 
-**Coming from a test build (`app-debug.apk`)?** It was signed with a different key, so Android can't update it. Save a backup first (Options → Backup & restore → Save backup file), uninstall the old app, install this one, then choose *Restore a backup* on the welcome screen.
+Climbing training now has its own app, [Klimb](https://github.com/Vagharlix/Klimb/releases/latest). Mango keeps the meals, the groceries and the pantry.
 
-## Mango 1.0
+**Bring your climbing data to Klimb**
 
-Your climbing training, meals and groceries planned for you, on your phone, without internet.
+1. In Mango: **Options → Climbing moved to Klimb → Save my climbing data**.
+2. Install Klimb, then choose *Restore a backup* on its welcome screen and pick that file: settings, grades, weak points and test results come along.
+3. Once everything is in Klimb, the same page of Mango can delete its copy.
 
-**Training**
-- Periodized program: Base, Max Strength, Power or Endurance, then Taper, as a fixed-length program or an endless 16-week cycle, with a deload every 4th week.
-- Test days built in: max hang, weighted pull-up, pull-ups, dips, overhead press, push-ups and front lever, at the end of every deload week. The first week calibrates anything never tested.
-- Loads, reps and holds follow your latest maxes from the day after a test; the Train tab shows your progress.
-- Antagonist and shoulder health work every week; your equipment decides the exercises, with the closest alternative for anything missing.
-- Guided timer that runs a whole session hands-free.
+**What changes in Mango**
 
-**Meals and groceries**
-- Daily targets from your training phase; 163 recipes sized for one person, including French, Italian, Japanese, Chinese and Southeast Asian classics.
-- Zero-waste planning around your pantry and what expires first, batch cooking, fewer different items to buy, never the same dish two days in a row.
-- Whole chicken: buy whole birds, break them down, turn the frame into stock, freeze the rest, with a kitchen prep card to guide you.
-- Barcode pantry, spice rack, "Can't find it?" replacements, carb and meat choices.
+- Your protein target is now yours to choose: 1.6, 1.8, 2.0 or 2.2 g/kg, in **Options → Body & daily targets**. It used to follow the training phase. It starts at 1.8, so check it after the update.
+- Mango no longer asks for the notification and vibration permissions, which only the training timer used.
+- Backups made with Mango 1 still restore your food data.
 
-**Your data**
-- Everything stays on your phone: no account, no server, no tracking.
-- Backup & restore to a file you choose, with optional auto-save.
+**Fixed**
+
+- Whole chicken: Mango could ask you to thaw a whole piece for a few missing grams, sometimes on the day it went into the freezer.

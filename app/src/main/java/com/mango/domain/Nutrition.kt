@@ -43,18 +43,17 @@ object NutritionEngine {
 
     fun tdee(p: UserProfile): Double = bmr(p) * p.activityLevel.multiplier
 
-    /** Protein scales with training-phase intensity across the ISSN 1.6-2.2 g/kg range. */
-    fun proteinPerKg(phase: Phase): Double = when (phase) {
-        Phase.BASE -> 1.6
-        Phase.PEAK -> 1.8
-        Phase.POWER_ENDURANCE -> 2.0
-        Phase.MAX_STRENGTH -> 2.2
-    }
+    /** Protein targets offered, g/kg: the 1.6-2.2 range of the ISSN position stand and Morton's meta-analysis. */
+    val PROTEIN_CHOICES: List<Pair<Double, String>> = listOf(
+        1.6 to "Easy weeks",
+        1.8 to "Regular training",
+        2.0 to "Hard training block",
+        2.2 to "Max strength, or losing weight",
+    )
 
-    fun targets(p: UserProfile, phase: Phase): DailyTargets {
+    fun targets(p: UserProfile): DailyTargets {
         val kcal = tdee(p)
-        val ppk = proteinPerKg(phase)
-        val protein = ppk * p.weightKg
+        val protein = p.proteinPerKg * p.weightKg
         var fat = kcal * FAT_SHARE_DEFAULT / 9
         var carbs = (kcal - protein * 4 - fat * 9) / 4
         if (carbs < CARB_MIN_G_PER_KG * p.weightKg) {
@@ -70,7 +69,7 @@ object NutritionEngine {
             fiberG = if (male) 30.0 else 25.0,
             vitaminCMg = if (male) 90.0 else 75.0,
             omega3G = if (male) 1.6 else 1.1,
-            proteinPerKg = ppk,
+            proteinPerKg = p.proteinPerKg,
         )
     }
 
