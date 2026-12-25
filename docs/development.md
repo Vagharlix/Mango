@@ -44,6 +44,8 @@ A pushed `v*` tag, or a manual run from the Actions tab, publishes a release the
 
 Options → Backup & restore writes everything the user created or changed to a JSON file they choose (profile and options, custom/edited/removed recipes, own foods, pantry, barcodes, meal plan). Bundled data isn't included. Ids are cross-referenced by name so a backup restores on a fresh install. With auto-save on, one chosen file is rewritten a few seconds after every change. Restoring keeps the previous data aside so it can be undone.
 
+Android's own backup, to the user's Google account or straight to a new phone, holds the database only (`data_extraction_rules.xml`, and `backup_rules.xml` before Android 12). The auto-save file can't be reached from another phone, so its setting stays behind.
+
 ## Climbing data of Mango 1
 
 Climbing training moved to its own app, [Klimb](https://github.com/Vagharlix/Klimb), with Mango 2.0. Database version 11 sets the climbing settings and test results aside in the table `climbing_export`, as JSON in the shape of a Mango 1 backup (format 3), which Klimb reads. Options → Climbing moved to Klimb writes that JSON to a file, then can delete it. Backups (format 4) carry it in the field `climbing`.
